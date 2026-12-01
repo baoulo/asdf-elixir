@@ -16,7 +16,8 @@ The library is unpublished. Hex had no package named `asdf` when the name was ch
 | Block headers, block index, zlib, lazy ndarray read | implemented |
 | Core schema check (`ASDF.validate/1`) and opt-in tag handlers | implemented |
 | Writer for YAML, blocks, zlib, and guarded relative paths | implemented |
-| `bzp2`, external URLs, streamed writes, unit/time/FITS schemas | not implemented |
+| `mix asdf.inspect` | implemented; prints sizes, does not decode payloads |
+| `bzp2`, external URLs, streamed writes, unit/time/FITS schemas, standard 1.6.0 | not implemented |
 
 ```elixir
 {:ok, handle} = ASDF.open("example.asdf")
@@ -44,6 +45,6 @@ mix credo --strict
 mix format
 ```
 
-CI runs those checks on Linux x86_64 (OTP 27 and OTP 28) and macOS arm64 (OTP 27). Dialyzer is installed for local use and is not part of CI. Benchmarks in `bench/read.exs` are not measured yet.
+CI runs those checks on Linux x86_64 (OTP 27 and OTP 28) and macOS arm64 (OTP 27). Dialyzer is installed for local use and is not part of CI. `bench/read.exs` measures open and decode on the machine that runs it. The numbers from the Stage 5 run are in `docs/stages/stage-5.md`.
 
 Python `asdf` 6.0.0 is the reference implementation named in the spec notes. It is not required for the tests that exist today.

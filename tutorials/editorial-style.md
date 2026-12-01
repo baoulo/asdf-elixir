@@ -21,7 +21,7 @@ Avoid "simply", "just", "robust", and "production-ready". If a feature is unsupp
 
 ## Code
 
-Snippets that claim to run use a fenced `elixir` block and are executed by `mix tutorials.check` once their article status is `draft` or `ready`. Outline articles are skipped. Do not paste a result that was not produced by the snippet.
+Snippets that claim to run use a fenced `elixir` block. `mix tutorials.check` confirms fences are closed and relative links exist. It does not re-execute the snippet. Paste only output that `mix run` produced, and keep outline articles free of a fake result.
 
 ## Rights
 

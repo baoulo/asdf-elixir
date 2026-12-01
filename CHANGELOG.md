@@ -6,6 +6,9 @@ Not published to Hex.
 
 ### Added
 
+- `mix asdf.inspect PATH` prints the file-format version, the standard-version comment, top-level keys, and block sizes. It does not decode payloads. The last line is a compact map with no Gnosis dependency.
+- Mutation tests over a real block file. A yamerl `:function_clause` on a damaged flow scalar is now `reason: :yaml_syntax`, and the input is kept in `test/fixtures/regressions/`.
+- `mix tutorials.check` checks closed fences and relative links. Tutorials 1 and 9 and `tutorials/series-introduction.md` are drafts. `docs/release-checklist.md` records what a tag would still refuse to claim.
 - Project baseline: Mix, formatter, Credo, ExUnit, StreamData, ExDoc, Dialyzer (optional), Benchee harness, CI for Linux x86_64 and macOS arm64.
 - `ASDF.write/3` writes a 1.0.0 file: YAML 1.1, explicit core tags, block headers, checksums, and a block index. Unknown tags and ndarray byte order are preserved. External paths are written only under a caller-supplied root, and `..` is rejected.
 - Python asdf 6.0.0 is the pinned oracle in `test/support/python_asdf.exs`. It was not installed on 2026-11-30, so that comparison was not run. `test/fixtures/written_tree.asdf` is the in-repo file `mix test` reads instead.
@@ -19,4 +22,4 @@ Not published to Hex.
 - Unknown tags are `%ASDF.Tagged{}`. Mapping keys are limited to booleans, integers, and strings. Alias count, depth, and scalar size are capped.
 - `ASDF.Header.parse/1` for the `#ASDF 1.0.z` file-format line, following comment lines, and the optional `#ASDF_STANDARD` comment.
 - `ASDF.Limits` bounds for later parsers. Crossing a limit is an error.
-- Specification notes, a coverage table, and a compatibility matrix. Header recognition is the only implemented feature.
+- Specification notes, a coverage table, and a compatibility matrix.

@@ -23,14 +23,14 @@ The file-layout chapter requires this order:
 1. `#ASDF 1.0.0` and a newline.
 2. Optional comment lines, each starting with `#`. `#ASDF_STANDARD 1.5.0` is one of those comments. The versioning chapter uses it for the specification version. The header grammar does not require it.
 3. One YAML 1.1 document, opened with `%YAML 1.1` and `---`, closed by a line that is `...`.
-4. Zero or more blocks. Not read yet.
-5. An optional block index. Not read yet.
+4. Zero or more blocks. Headers are scanned. Payloads stay unread until an array is decoded.
+5. An optional block index, checked against those headers.
 
 ```mermaid
 flowchart LR
   header["#ASDF 1.0.z"] --> comments["# comments"]
   comments --> tree["YAML 1.1 tree"]
-  tree --> blocks["blocks, not scanned yet"]
+  tree --> blocks["block headers"]
 ```
 
 The source for that sketch is `tutorials/assets/file-layout.mmd`.

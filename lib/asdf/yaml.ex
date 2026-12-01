@@ -93,7 +93,14 @@ defmodule ASDF.YAML do
       :yamerl_parser.string(binary, [{:token_fun, fun}])
       {:ok, Agent.get(agent, &Enum.reverse/1)}
     catch
-      :throw, thrown -> yaml_throw(thrown)
+      :throw, thrown ->
+        yaml_throw(thrown)
+
+      kind, reason ->
+        Error.wrap(
+          reason: :yaml_syntax,
+          message: "YAML parser failed: #{inspect({kind, reason}, limit: 4)}"
+        )
     after
       Agent.stop(agent)
     end

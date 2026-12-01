@@ -29,3 +29,5 @@ Authoritative text: ASDF standard 1.5.0, file layout and versioning chapters at 
 | WRITE-1 | Canonical writer | file layout | `ASDF.WriterTest` nested tree, endianness, zlib, empty array, external `..` | implemented |
 | WRITE-2 | External path guard | file layout, external arrays | `..` and absolute paths are `:external_disabled` | implemented |
 | REF-1 | Differential test against Python asdf 6.0.0 | reference implementation | `ASDF.PythonOracleTest` records `:not_installed` | not run |
+| HARD-1 | Mutated input returns `:ok` or `%ASDF.Error{}` | implementation | `ASDF.FuzzTest`; `test/fixtures/regressions/yamerl-flow-scalar.asdf` | implemented |
+| CLI-1 | `mix asdf.inspect` prints sizes and skips payloads | implementation | `ASDF.InspectTaskTest` | implemented |
