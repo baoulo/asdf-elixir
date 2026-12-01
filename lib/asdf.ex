@@ -36,7 +36,7 @@ defmodule ASDF do
     * `:mode` — `:strict` (default) or `:permissive`
     * `:limits` — an `ASDF.Limits` struct or a keyword list of its fields
     * `:allow_external` — stored on the handle; external paths are not opened
-    * `:validate` — stored on the handle; schema validation is not run yet
+    * `:validate` — when true, `open/2` checks known tags against the vendored core schemas
   """
   @spec open(Path.t() | {:binary, binary()}, keyword()) :: {:ok, Handle.t()} | {:error, Error.t()}
   def open(source, opts \\ []) when is_list(opts), do: ASDF.Reader.open(source, opts)
@@ -142,6 +142,21 @@ defmodule ASDF do
   """
   @spec stream!(Handle.t(), [String.t() | non_neg_integer()]) :: Enumerable.t()
   def stream!(handle, path), do: unwrap!(stream(handle, path))
+
+  @doc """
+  Checks known tags in the tree against the vendored core schemas.
+
+  Unknown tags are `reason: :unresolved_tag` in `:strict` mode. The values
+  stay `%ASDF.Tagged{}` either way. This does not fetch schemas.
+  """
+  @spec validate(Handle.t()) :: {:ok, [ASDF.Warning.t()]} | {:error, Error.t()}
+  def validate(%Handle{} = handle), do: ASDF.Reader.validate(handle)
+
+  @doc """
+  Like `validate/1`, but raises `ASDF.Error`.
+  """
+  @spec validate!(Handle.t()) :: [ASDF.Warning.t()]
+  def validate!(handle), do: unwrap!(validate(handle))
 
   defp unwrap!({:ok, value}), do: value
   defp unwrap!(:ok), do: :ok

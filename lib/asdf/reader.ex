@@ -9,6 +9,7 @@ defmodule ASDF.Reader do
   alias ASDF.Info
   alias ASDF.Limits
   alias ASDF.NDArray
+  alias ASDF.Schema
   alias ASDF.Source
   alias ASDF.Tagged
   alias ASDF.Tree
@@ -63,6 +64,11 @@ defmodule ASDF.Reader do
     with_state(handle, fn state -> {:ok, state.blocks} end)
   end
 
+  @spec validate(Handle.t()) :: {:ok, [ASDF.Warning.t()]} | {:error, Error.t()}
+  def validate(handle) do
+    with_state(handle, fn state -> Schema.validate_tree(state.tree, state.mode) end)
+  end
+
   @spec read(Handle.t(), [String.t() | non_neg_integer()]) :: {:ok, term()} | {:error, Error.t()}
   def read(handle, path) when is_list(path) do
     with_state(handle, fn state -> fetch_path(state.tree, path) end)
@@ -103,7 +109,8 @@ defmodule ASDF.Reader do
          {:ok, yaml, body_offset} <- Tree.locate(source, header.bytes, limits),
          {:ok, tree, warnings} <- decode_tree(yaml, limits, mode),
          {:ok, blocks, block_warnings} <- Block.scan(source, body_offset, limits, mode),
-         {:ok, tree} <- NDArray.interpret(tree, blocks, source) do
+         {:ok, tree} <- NDArray.interpret(tree, blocks, source),
+         {:ok, schema_warnings} <- maybe_validate(tree, mode, opts) do
       {:ok,
        %{
          source: source,
@@ -116,12 +123,20 @@ defmodule ASDF.Reader do
          body_offset: body_offset,
          allow_external: Keyword.get(opts, :allow_external, false) == true,
          validate: Keyword.get(opts, :validate, false) == true,
-         warnings: warnings ++ block_warnings
+         warnings: warnings ++ block_warnings ++ schema_warnings
        }}
     else
       {:error, %Error{} = error} ->
         Source.close(source)
         {:error, %{error | source: error.source || Source.label(source)}}
+    end
+  end
+
+  defp maybe_validate(tree, mode, opts) do
+    if Keyword.get(opts, :validate, false) == true do
+      Schema.validate_tree(tree, mode)
+    else
+      {:ok, []}
     end
   end
 

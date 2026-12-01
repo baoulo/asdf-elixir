@@ -75,7 +75,7 @@ Core tags are versioned URIs under `tag:stsci.edu:asdf/`. The current schema ind
 
 Legacy tags that still appear in files, including `core/ndarray-1.0.0` and `core/integer-1.0.0`, have to be read. They are not a reason to reject a file.
 
-The asdf-standard 1.5.0 changelog includes "Core schemas 1p7p0". The package version and the core manifest version are different numbers. Stage 3 will inventory the manifest files in tag `1.5.0` and will not claim a manifest that was not vendored.
+The asdf-standard 1.5.0 changelog includes "Core schemas 1p7p0". The package version and the core manifest version are different numbers. The tag `1.5.0` commit `daff9d5` contains stable manifests `core-1.0.0` through `core-1.6.0` and an unstable `core-1.7.0`. The manifest whose `asdf_standard_requirement` is 1.5.0 is `core-1.5.0`. That is the one this library treats as the core set. `core-1.6.0` requires standard 1.6.0. `core-1.7.0` is not vendored. `ndarray-1.1.0` and `integer-1.1.0` are in the stable core directory of the same commit and are vendored because the reader already accepts those tags. Their schemas reference themselves, so `ASDF.Schema.resolve/1` returns `reason: :cyclic_ref` and validation does not claim those schemas were expanded.
 
 Schemas use YAML Schema draft-01 (`http://stsci.edu/schemas/yaml-schema/draft-01`), described by the standard as a thin extension of JSON Schema draft-04. `ex_json_schema` covers draft-04 only. Annotation keywords (`tag`, `propertyOrder`, `flowStyle`, `style`, `examples`) will be stripped before validation. Keywords we do not map are exclusions, not successes. `$ref` will resolve only inside the vendored set.
 

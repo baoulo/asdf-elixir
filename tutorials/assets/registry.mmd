@@ -1,0 +1,4 @@
+flowchart LR
+  tag["tag string"] --> registered{"handler registered?"}
+  registered -->|yes| decode["module.decode/1"]
+  registered -->|no| tagged["ASDF.Tagged"]

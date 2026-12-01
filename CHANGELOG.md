@@ -7,6 +7,8 @@ Not published to Hex.
 ### Added
 
 - Project baseline: Mix, formatter, Credo, ExUnit, StreamData, ExDoc, Dialyzer (optional), Benchee harness, CI for Linux x86_64 and macOS arm64.
+- `ASDF.validate/1` checks vendored core schemas from asdf-standard 1.5.0 (`daff9d5`, manifest `core-1.5.0`) with the JSON Schema draft-04 vocabulary. `$ref` stays inside that set. Unit, time, FITS, and WCS schemas are not vendored.
+- `ASDF.Registry.register/2` installs a handler for one tag. Unregistered tags stay `%ASDF.Tagged{}`. The tag string is not turned into a module.
 - `ASDF.open/2` scans block headers after the tree and leaves payloads unread. `ASDF.blocks/1` returns `%ASDF.Block{}` headers. `info.blocks_scanned` is true and `block_count` is the number of headers.
 - `ASDF.read/2` and `ASDF.stream/2` address ndarray 1.0.0 and 1.1.0 nodes. Block bytes are `pread` from a computed range. zlib inflate is capped at `data_size`. `bzp2` is `reason: :unsupported_compression`.
 - `float32` and `float16` stay bit containers unless `ASDF.Array.to_list/2` is called with `widen: true`. External ndarray URIs are preserved and not opened.

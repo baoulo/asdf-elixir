@@ -31,7 +31,7 @@ defmodule ASDF.NDArray do
 
   defp walk(%Tagged{tag: tag, value: value}, ctx) do
     with {:ok, value} <- walk(value, ctx) do
-      {:ok, %Tagged{tag: tag, value: value}}
+      apply_handler(tag, value)
     end
   end
 
@@ -61,6 +61,13 @@ defmodule ASDF.NDArray do
   end
 
   defp walk(other, _ctx), do: {:ok, other}
+
+  defp apply_handler(tag, value) do
+    case ASDF.Registry.fetch(tag) do
+      {:ok, module} -> module.decode(value)
+      :error -> {:ok, %Tagged{tag: tag, value: value}}
+    end
+  end
 
   defp build(list, ctx) when is_list(list) do
     shape = nest_shape(list)

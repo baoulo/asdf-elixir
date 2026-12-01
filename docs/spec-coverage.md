@@ -22,6 +22,9 @@ Authoritative text: ASDF standard 1.5.0, file layout and versioning chapters at 
 | BLOCK-5 | Streamed block is last and has no index | file layout, Blocks | `a streamed block runs to EOF` | partial (read only) |
 | ND-1 | ndarray 1.0.0 and 1.1.0 | core schemas | int32, float32, float16, complex64, bool8, ascii, one structured field, empty, strides | implemented |
 | ND-2 | External ndarray URI | core schemas | `does not open an external ndarray uri` | partial (preserved, not opened) |
-| SCHEMA-1 | Core schema validation, local `$ref` only | schemas chapter | — | unsupported |
+| SCHEMA-1 | Core schema validation, local `$ref` only | schemas chapter | `ASDF.SchemaTest` software node, remote ref, unknown tag | implemented |
+| SCHEMA-2 | ndarray schema self-reference | core ndarray schema | `resolve ndarray-1.0.0` returns `:cyclic_ref` | partial (not expanded) |
+| SCHEMA-3 | Unit, time, FITS, WCS schemas | core-1.5.0 manifest also lists these | exclusions recorded; refs accept nothing | unsupported |
+| REG-1 | Opt-in tag handler | implementation, not a file-chosen module | registered note tag; unknown tag stays tagged | implemented |
 | WRITE-1 | Canonical writer | file layout | — | unsupported |
 | REF-1 | Differential test against Python asdf 6.0.0 | reference implementation | — | not run |

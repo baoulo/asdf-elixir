@@ -1,0 +1,4 @@
+flowchart LR
+  tag["YAML tag string"] --> known{"vendored core schema?"}
+  known -->|yes| draft4["draft-04 check"]
+  known -->|no| tagged["ASDF.Tagged"]

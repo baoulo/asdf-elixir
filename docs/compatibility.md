@@ -2,7 +2,7 @@
 
 Status values: **implemented**, **partial**, **unsupported**, **not run**. "Not run" means the check was not executed. It is not a pass.
 
-Library version: 0.1.0 (unreleased). Conformance target: ASDF standard 1.5.0, file format 1.0.z. Updated for Stage 2.
+Library version: 0.1.0 (unreleased). Conformance target: ASDF standard 1.5.0, file format 1.0.z. Updated for Stage 3.
 
 ## Capability matrix
 
@@ -20,8 +20,9 @@ Library version: 0.1.0 (unreleased). Conformance target: ASDF standard 1.5.0, fi
 | zlib blocks | implemented | unsupported | `:zlib`, capped at `data_size` |
 | bzp2 blocks | unsupported | unsupported | `reason: :unsupported_compression` |
 | Streamed blocks | partial | unsupported | read to EOF; write is unsupported |
-| JSON / YAML schema validation | unsupported | unsupported | Stage 3, core schemas only |
-| Astronomy, unit, time, FITS tags | unsupported | unsupported | preserved only, after Stage 1, never executed |
+| JSON / YAML schema validation | partial | unsupported | core schemas from commit `daff9d5`; draft-04 vocabulary; ndarray self-ref is `:cyclic_ref` |
+| Registry of tag handlers | implemented | unsupported | opt-in `ASDF.Registry.register/2`; default leaves `%ASDF.Tagged{}` |
+| Astronomy, unit, time, FITS tags | unsupported | unsupported | preserved only, never executed; their schemas are not vendored |
 | External paths and URLs | partial | unsupported | the URI is kept; it is not opened (`:external_disabled`) |
 | Python asdf 6.0.0 round trip | not run | not run | package not installed |
 | macOS arm64 CI | not run | not run | workflow is in-tree; this machine has not executed GitHub Actions |
