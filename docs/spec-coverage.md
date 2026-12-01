@@ -1,0 +1,23 @@
+# Specification coverage
+
+Authoritative text: ASDF standard 1.5.0, file layout and versioning chapters at https://www.asdf-format.org/projects/asdf-standard/en/latest/ , plus the YAML subset rules recorded in `docs/specification-notes.md`. Reference software: Python asdf 6.0.0 (behavior only; the written spec wins).
+
+| ID | Spec item | Source | Test | Status |
+| --- | --- | --- | --- | --- |
+| FF-HEADER-1 | `#ASDF` token, whitespace, `x.y.z`, newline | file layout, Header | `ASDF.HeaderTest` golden fixture, property `1.0.z` | implemented |
+| FF-HEADER-2 | File format other than `1.0.z` is rejected | versioning | `rejects a file format this library cannot lay out` | implemented |
+| FF-HEADER-3 | Truncated header (no newline) is an error | file layout EBNF | `test/fixtures/truncated_header.asdf` | implemented |
+| FF-COMMENT-1 | Comment lines begin with `#` and end before the tree | file layout, Comments | `accepts a CR LF header and leaves the tree unconsumed` | implemented |
+| FF-STD-1 | `#ASDF_STANDARD` comment carries the spec version | versioning chapter example | golden fixture | implemented |
+| FF-STD-2 | A second `#ASDF_STANDARD` comment | not specified; we reject | `rejects a second standard-version comment` | implemented (local rule) |
+| YAML-1 | `%YAML 1.1` tree, one document | file layout, Tree | — | unsupported |
+| YAML-2 | Mapping keys restricted to bool, int, str | YAML subset | — | unsupported |
+| YAML-3 | Unknown tags retained | Tags chapter | — | unsupported |
+| BLOCK-1 | Block magic, `header_size`, flags, sizes, checksum | file layout, Blocks | — | unsupported |
+| BLOCK-2 | Block index checks | file layout, Block index | — | unsupported |
+| BLOCK-3 | zlib compression | file layout, Compression | — | unsupported |
+| BLOCK-4 | bzp2 compression | file layout, Compression | — | unsupported (will reject) |
+| ND-1 | ndarray 1.0.0 and 1.1.0 | core schemas | — | unsupported |
+| SCHEMA-1 | Core schema validation, local `$ref` only | schemas chapter | — | unsupported |
+| WRITE-1 | Canonical writer | file layout | — | unsupported |
+| REF-1 | Differential test against Python asdf 6.0.0 | reference implementation | — | not run |

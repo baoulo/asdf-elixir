@@ -1,0 +1,10 @@
+# Fixture provenance
+
+No upstream bytes are vendored yet.
+
+| Fixture | Origin | License | Notes |
+| --- | --- | --- | --- |
+| `test/fixtures/header_only.asdf` | written for this repository | BSD-3-Clause (this project) | ASCII header only |
+| `test/fixtures/truncated_header.asdf` | written for this repository | BSD-3-Clause (this project) | header without a newline |
+
+Python `asdf` 6.0.0 (BSD-3-Clause) and asdf-standard 1.5.0 (BSD-3-Clause, commit `daff9d5`) are the reference sources. Their files will be copied only with this table updated in the same change.
