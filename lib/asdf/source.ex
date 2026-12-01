@@ -104,6 +104,15 @@ defmodule ASDF.Source do
   end
 
   @doc """
+  Opens a second descriptor on the same bytes.
+
+  Streams use this so stopping the stream does not close the caller's source.
+  """
+  @spec reopen(t()) :: {:ok, t()} | {:error, Error.t()}
+  def reopen(%__MODULE__{kind: :binary, data: data}), do: open({:binary, data})
+  def reopen(%__MODULE__{kind: :file, path: path}), do: open(path)
+
+  @doc """
   Closes a file source. A binary source has nothing to close.
   """
   @spec close(t()) :: :ok

@@ -37,84 +37,111 @@ defmodule ASDF.Tree do
         {:ok, nil, start}
 
       true ->
-        read_window(source, start, min(remaining, limits.max_tree_bytes), remaining)
+        scan_body(source, start, limits)
     end
   end
 
-  defp read_window(source, start, window_len, remaining) do
-    with {:ok, window} <- Source.pread(source, start, window_len) do
-      classify(source, window, start, remaining)
+  @chunk 65_536
+
+  defp scan_body(source, offset, _limits) when offset >= source.size do
+    {:ok, nil, offset}
+  end
+
+  defp scan_body(source, offset, limits) do
+    want = min(@chunk, source.size - offset)
+
+    with {:ok, chunk} <- Source.pread(source, offset, want) do
+      case skip_ws(chunk, 0) do
+        :exhausted ->
+          scan_body(source, offset + byte_size(chunk), limits)
+
+        index ->
+          maybe_reread(source, chunk, offset, index, limits)
+      end
     end
   end
 
-  defp classify(source, window, start, remaining) do
-    case skip_ws(window, 0) do
-      :exhausted ->
-        exhausted(source, start, window, remaining)
+  defp maybe_reread(source, chunk, offset, index, limits) do
+    remaining = byte_size(chunk) - index
+    at_end = offset + byte_size(chunk) >= source.size
 
-      index ->
-        classify_at(source, window, start, remaining, index)
+    if remaining < 8 and not at_end do
+      scan_body(source, offset + index, limits)
+    else
+      classify_chunk(source, chunk, offset, index, limits)
     end
   end
 
-  defp classify_at(source, window, start, remaining, index) do
+  defp classify_chunk(source, chunk, offset, index, limits) do
+    at = offset + index
+
     cond do
-      magic_at?(window, index) ->
-        {:ok, nil, start + index}
+      magic_at?(chunk, index) ->
+        {:ok, nil, at}
 
-      tree_start?(window, index) ->
-        slice_tree(source, window, start, remaining, index)
+      tree_start?(chunk, index) ->
+        read_tree(source, at, at, <<>>, limits.max_tree_bytes)
 
       true ->
         Error.wrap(
           reason: :unexpected_content,
-          offset: start + index,
+          offset: at,
           source: Source.label(source),
           message: "expected a YAML tree or a block after the ASDF header"
         )
     end
   end
 
-  defp exhausted(_source, start, window, remaining) do
-    if remaining > byte_size(window) do
-      Error.wrap(
-        reason: :tree_too_large,
-        offset: start,
-        message: "no YAML document end marker within the tree byte limit"
-      )
-    else
-      {:ok, nil, start + byte_size(window)}
+  defp read_tree(source, pos, start, acc, max_len) do
+    cond do
+      byte_size(acc) > max_len ->
+        too_large(start)
+
+      pos >= source.size ->
+        truncated(start, source)
+
+      true ->
+        take_tree_chunk(source, pos, start, acc, max_len)
     end
   end
 
-  defp slice_tree(source, window, start, remaining, index) do
-    suffix = binary_part(window, index, byte_size(window) - index)
+  defp take_tree_chunk(source, pos, start, acc, max_len) do
+    want = min(@chunk, source.size - pos)
 
-    case find_end(suffix) do
-      {:ok, length} ->
-        {:ok, binary_part(suffix, 0, length), start + index + length}
+    with {:ok, chunk} <- Source.pread(source, pos, want) do
+      combined = acc <> chunk
 
-      :nomatch ->
-        missing_end(source, start, window, remaining)
+      case find_end(combined) do
+        {:ok, length} when length <= max_len ->
+          {:ok, :binary.copy(binary_part(combined, 0, length)), start + length}
+
+        {:ok, _length} ->
+          too_large(start)
+
+        :nomatch when byte_size(combined) > max_len ->
+          too_large(start)
+
+        :nomatch ->
+          read_tree(source, pos + byte_size(chunk), start, combined, max_len)
+      end
     end
   end
 
-  defp missing_end(source, start, window, remaining) do
-    if remaining > byte_size(window) do
-      Error.wrap(
-        reason: :tree_too_large,
-        offset: start,
-        source: Source.label(source),
-        message: "YAML tree exceeds the configured byte limit before the document end marker"
-      )
-    else
-      Error.wrap(
-        reason: :truncated_tree,
-        offset: start,
-        source: Source.label(source),
-        message: "YAML tree is missing the closing ... line"
-      )
-    end
+  defp too_large(offset) do
+    Error.wrap(
+      reason: :tree_too_large,
+      offset: offset,
+      message: "YAML tree exceeds the configured byte limit before the document end marker"
+    )
+  end
+
+  defp truncated(offset, source) do
+    Error.wrap(
+      reason: :truncated_tree,
+      offset: offset,
+      source: Source.label(source),
+      message: "YAML tree is missing the closing ... line"
+    )
   end
 
   defp find_end(suffix) do

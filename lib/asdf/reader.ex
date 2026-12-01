@@ -1,12 +1,16 @@
 defmodule ASDF.Reader do
   @moduledoc false
 
+  alias ASDF.Array
+  alias ASDF.Block
   alias ASDF.Error
   alias ASDF.Handle
   alias ASDF.Header
   alias ASDF.Info
   alias ASDF.Limits
+  alias ASDF.NDArray
   alias ASDF.Source
+  alias ASDF.Tagged
   alias ASDF.Tree
   alias ASDF.YAML
 
@@ -42,8 +46,8 @@ defmodule ASDF.Reader do
          format_version: state.header.format_version,
          standard_version: state.header.standard_version,
          tree_bytes: state.tree_bytes,
-         block_count: nil,
-         blocks_scanned: false,
+         block_count: length(state.blocks),
+         blocks_scanned: true,
          warnings: state.warnings,
          mode: state.mode,
          source: Source.label(state.source)
@@ -54,11 +58,32 @@ defmodule ASDF.Reader do
   @spec tree(Handle.t()) :: {:ok, term()} | {:error, Error.t()}
   def tree(handle), do: with_state(handle, fn state -> {:ok, state.tree} end)
 
-  @spec blocks(Handle.t()) :: {:ok, []} | {:error, Error.t()}
+  @spec blocks(Handle.t()) :: {:ok, [Block.t()]} | {:error, Error.t()}
   def blocks(handle) do
-    # Block headers are scanned in a later stage. An empty list here means
-    # "not scanned", which `ASDF.Info.blocks_scanned` also says.
-    with_state(handle, fn _state -> {:ok, []} end)
+    with_state(handle, fn state -> {:ok, state.blocks} end)
+  end
+
+  @spec read(Handle.t(), [String.t() | non_neg_integer()]) :: {:ok, term()} | {:error, Error.t()}
+  def read(handle, path) when is_list(path) do
+    with_state(handle, fn state -> fetch_path(state.tree, path) end)
+  end
+
+  @spec stream(Handle.t(), [String.t() | non_neg_integer()]) ::
+          {:ok, Enumerable.t()} | {:error, Error.t()}
+  def stream(handle, path) when is_list(path) do
+    with {:ok, node} <- read(handle, path),
+         {:ok, array} <- as_array(node) do
+      case Array.stream(array) do
+        {:error, %Error{}} = error -> error
+        stream -> {:ok, stream}
+      end
+    end
+  end
+
+  defp as_array(%Array{} = array), do: {:ok, array}
+
+  defp as_array(_other) do
+    Error.wrap(reason: :not_an_array, message: "path does not point at an ndarray")
   end
 
   defp with_state(%Handle{pid: pid}, fun) do
@@ -76,19 +101,22 @@ defmodule ASDF.Reader do
     with {:ok, prefix} <- Source.pread(source, 0, min(source.size, header_budget(limits))),
          {:ok, header} <- Header.parse(prefix, limits: limits),
          {:ok, yaml, body_offset} <- Tree.locate(source, header.bytes, limits),
-         {:ok, tree, warnings} <- decode_tree(yaml, limits, mode) do
+         {:ok, tree, warnings} <- decode_tree(yaml, limits, mode),
+         {:ok, blocks, block_warnings} <- Block.scan(source, body_offset, limits, mode),
+         {:ok, tree} <- NDArray.interpret(tree, blocks, source) do
       {:ok,
        %{
          source: source,
          header: header,
          tree: tree,
+         blocks: blocks,
          limits: limits,
          mode: mode,
          tree_bytes: tree_bytes(yaml),
          body_offset: body_offset,
          allow_external: Keyword.get(opts, :allow_external, false) == true,
          validate: Keyword.get(opts, :validate, false) == true,
-         warnings: warnings
+         warnings: warnings ++ block_warnings
        }}
     else
       {:error, %Error{} = error} ->
@@ -127,6 +155,41 @@ defmodule ASDF.Reader do
           message: "limits must be a keyword list or %ASDF.Limits{}, got #{inspect(other)}"
         )
     end
+  end
+
+  defp fetch_path(node, []), do: {:ok, node}
+  defp fetch_path(%Tagged{value: value}, path), do: fetch_path(value, path)
+  defp fetch_path(%Array{}, _path), do: not_a_container()
+
+  defp fetch_path(map, [key | rest]) when is_map(map) and is_binary(key) do
+    case Map.fetch(map, key) do
+      {:ok, value} -> fetch_path(value, rest)
+      :error -> missing_path(key)
+    end
+  end
+
+  defp fetch_path(list, [index | rest]) when is_list(list) and is_integer(index) and index >= 0 do
+    case Enum.fetch(list, index) do
+      {:ok, value} -> fetch_path(value, rest)
+      :error -> missing_path(index)
+    end
+  end
+
+  defp fetch_path(_node, [step | _rest]), do: bad_step(step)
+
+  defp not_a_container do
+    Error.wrap(
+      reason: :bad_path,
+      message: "path continues into an ndarray; use ASDF.Array.slice/2"
+    )
+  end
+
+  defp missing_path(step) do
+    Error.wrap(reason: :bad_path, message: "path step #{inspect(step)} was not found")
+  end
+
+  defp bad_step(step) do
+    Error.wrap(reason: :bad_path, message: "path step #{inspect(step)} does not match the node")
   end
 
   defp fetch_mode(opts) do

@@ -71,7 +71,7 @@ Observed on Elixir 1.18.4 / OTP 28.1, library 0.1.0, against that fixture:
 true
 ```
 
-`yes` became `true`. The quoted string `"0.1.0"` in the software node stayed a string. `info.blocks_scanned` is `false`: the empty list from `ASDF.blocks/1` means "not scanned", not "this file has no blocks".
+`yes` became `true`. The quoted string `"0.1.0"` in the software node stayed a string. `info.blocks_scanned` is `true` and `info.block_count` is `0`: this file's block scan found no headers. An empty `ASDF.blocks/1` list on a live handle is that count.
 
 ## What can go wrong
 

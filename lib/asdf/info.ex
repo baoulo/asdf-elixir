@@ -2,8 +2,8 @@ defmodule ASDF.Info do
   @moduledoc """
   What `ASDF.info/1` can say without reading a block payload.
 
-  `blocks_scanned` is false until the block scanner runs. A nil `block_count`
-  means the blocks were not counted. It does not mean the file has no blocks.
+  `blocks_scanned` is true after `open/2` finishes the header scan.
+  `block_count` is the number of block headers found. Payloads are not read.
   """
 
   alias ASDF.Warning

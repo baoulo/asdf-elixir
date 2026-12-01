@@ -92,4 +92,6 @@ Schemas use YAML Schema draft-01 (`http://stsci.edu/schemas/yaml-schema/draft-01
 - Whether `#ASDF_STANDARD` is mandatory. The EBNF does not require it. We do not either.
 - The YAML subset chapter we could retrieve only restricts mapping keys. Later HTML pages that used to host the subset returned 404 on 2026-11-30.
 - Float32 and float16 have no exact Elixir float. They will stay typed bit containers unless the caller asks for a widening conversion. This is an implementation rule, not a sentence in the file-layout chapter.
-- External arrays and `$ref` URIs. The spec allows them. This library will not fetch them unless a later API is called with an explicit permission flag.
+- External arrays and `$ref` URIs. The spec allows them. This library keeps the URI and does not open it. `ASDF.Array.to_list/1` returns `reason: :external_disabled`.
+- An omitted ndarray `byteorder` is read as big-endian. That is the schema default, so a missing field is not the host's endianness.
+- Streamed blocks: the spec says the size fields are ignored and the payload runs to EOF. This library still rejects a streamed `data_size` above `max_block_bytes` before reading. That cap is a local safety rule.

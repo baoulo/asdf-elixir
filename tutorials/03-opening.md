@@ -20,7 +20,7 @@ references:
 
 `ASDF.open/2` accepts a path or `{:binary, bytes}`. A path is read with `:file.pread/3`. The handle is a process that owns the descriptor. `ASDF.close/1` closes the descriptor and stops the process. A later `ASDF.tree/1` returns `reason: :closed`. Closing twice is `:ok`.
 
-The tree is parsed during `open/2`. `tree/1` and `metadata/1` return that value. They do not go back to the file. `metadata/1` will be the place where ndarray nodes stay lazy once blocks exist. Today the two functions return the same term.
+The tree is parsed during `open/2`. `tree/1` and `metadata/1` return that value. They do not go back to the file. ndarray nodes in either value are `%ASDF.Array{}` views; the payload is not decoded. Today the two functions return the same term.
 
 `:allow_external` and `:validate` are stored and not acted on. Nothing is fetched. No schema runs.
 
@@ -42,7 +42,7 @@ IO.inspect(error.reason)
 Observed output:
 
 ```text
-false
+true
 2
 :closed
 ```
@@ -51,7 +51,7 @@ false
 
 ## What the call does not do
 
-After the `...` line the reader does not issue another `pread` for the rest of the file. A regression test writes a 2MB payload after a small tree and checks that the process's binary list did not grow by that payload. The BEAM still has no mmap of the file: the tree bytes that were pread are a copy. The payload is not.
+After the `...` line the reader scans block headers. It does not `pread` a payload to do that. A regression test writes a 2MB payload after a small tree and checks that the process's binary list did not grow by that payload. The BEAM still has no mmap of the file: the tree bytes that were pread are a copy. The payload is not.
 
 ## What can go wrong
 
@@ -76,7 +76,7 @@ That file's tree is larger than 32 bytes, so the reason is `:tree_too_large`.
 
 ## Exercise
 
-Open the fixture, call `info/1`, and write down `tree_bytes`. Truncate a copy so the `...` line is gone. Open the copy and record the reason. Close the successful handle and call `blocks/1`. The reason should be `:closed`, not an empty list: an empty list is what you get from a live handle, and it still means "not scanned".
+Open the fixture, call `info/1`, and write down `tree_bytes` and `block_count`. Truncate a copy so the `...` line is gone. Open the copy and record the reason. Close the successful handle and call `blocks/1`. The reason should be `:closed`. An empty list is what a live handle returns when the scan found no blocks.
 
 ## Links
 

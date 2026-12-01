@@ -13,8 +13,8 @@ defmodule ASDF.OpenTest do
     assert {:ok, info} = ASDF.info(handle)
     assert info.format_version == {1, 0, 0}
     assert info.standard_version == {1, 5, 0}
-    assert info.blocks_scanned == false
-    assert info.block_count == nil
+    assert info.blocks_scanned == true
+    assert info.block_count == 0
     assert info.tree_bytes > 0
 
     assert {:ok, %Tagged{tag: "tag:stsci.edu:asdf/core/asdf-1.1.0", value: tree} = tagged} =
@@ -54,8 +54,9 @@ defmodule ASDF.OpenTest do
       Path.join(System.tmp_dir!(), "asdf-elixir-lazy-#{System.unique_integer([:positive])}.asdf")
 
     tree = "#ASDF 1.0.0\n%YAML 1.1\n---\nname: small\n...\n"
-    payload = <<0xD3, "BLK">> <> :binary.copy("X", 2_000_000)
-    File.write!(path, tree <> payload)
+    payload = :binary.copy(<<0>>, 2_000_000)
+    header = ASDF.Block.encode(used_size: 2_000_000, data_size: 2_000_000)
+    File.write!(path, tree <> header <> payload)
     on_exit(fn -> File.rm(path) end)
 
     parent = self()
@@ -78,7 +79,7 @@ defmodule ASDF.OpenTest do
   test "a header-only file has no tree" do
     assert {:ok, handle} = ASDF.open({:binary, "#ASDF 1.0.0\n"})
     assert {:ok, nil} = ASDF.tree(handle)
-    assert {:ok, %{tree_bytes: 0, blocks_scanned: false}} = ASDF.info(handle)
+    assert {:ok, %{tree_bytes: 0, blocks_scanned: true, block_count: 0}} = ASDF.info(handle)
     ASDF.close(handle)
   end
 

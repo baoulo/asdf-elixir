@@ -15,11 +15,13 @@ Authoritative text: ASDF standard 1.5.0, file layout and versioning chapters at 
 | YAML-3 | Unknown tags retained | Tags chapter | `keeps a block anchor and does not create atoms` | implemented |
 | YAML-4 | Alias expansion must be bounded | implementation limit, not a spec sentence | `rejects alias bombs` | implemented |
 | YAML-5 | Merge key `<<` | not in the retrieved subset chapter | `does not expand merge keys` | partial (not expanded) |
-| BLOCK-1 | Block magic, `header_size`, flags, sizes, checksum | file layout, Blocks | — | unsupported |
-| BLOCK-2 | Block index checks | file layout, Block index | — | unsupported |
-| BLOCK-3 | zlib compression | file layout, Compression | — | unsupported |
-| BLOCK-4 | bzp2 compression | file layout, Compression | — | unsupported (will reject) |
-| ND-1 | ndarray 1.0.0 and 1.1.0 | core schemas | — | unsupported |
+| BLOCK-1 | Block magic, `header_size`, flags, sizes, checksum | file layout, Blocks | `ASDF.BlockTest` success block, truncated block, checksum mismatch | implemented |
+| BLOCK-2 | Block index checks | file layout, Block index | bad index is strict error and permissive warning | implemented |
+| BLOCK-3 | zlib compression | file layout, Compression | inflate round trip; `data_size` over the cap | implemented |
+| BLOCK-4 | bzp2 compression | file layout, Compression | `bzp2 is rejected` | unsupported (rejected) |
+| BLOCK-5 | Streamed block is last and has no index | file layout, Blocks | `a streamed block runs to EOF` | partial (read only) |
+| ND-1 | ndarray 1.0.0 and 1.1.0 | core schemas | int32, float32, float16, complex64, bool8, ascii, one structured field, empty, strides | implemented |
+| ND-2 | External ndarray URI | core schemas | `does not open an external ndarray uri` | partial (preserved, not opened) |
 | SCHEMA-1 | Core schema validation, local `$ref` only | schemas chapter | — | unsupported |
 | WRITE-1 | Canonical writer | file layout | — | unsupported |
 | REF-1 | Differential test against Python asdf 6.0.0 | reference implementation | — | not run |

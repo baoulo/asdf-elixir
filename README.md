@@ -13,7 +13,8 @@ The library is unpublished. Hex had no package named `asdf` when the name was ch
 | File-format header `#ASDF 1.0.z` | implemented |
 | `#ASDF_STANDARD` comment | implemented |
 | YAML 1.1 tree, tags kept as `%ASDF.Tagged{}` | implemented |
-| Block headers, arrays, schemas, writer | not implemented |
+| Block headers, block index, zlib, lazy ndarray read | implemented |
+| `bzp2`, external URLs, schemas, writer | not implemented |
 
 ```elixir
 {:ok, handle} = ASDF.open("example.asdf")
@@ -22,7 +23,7 @@ The library is unpublished. Hex had no package named `asdf` when the name was ch
 :ok = ASDF.close(handle)
 ```
 
-`info.blocks_scanned` is false. `ASDF.blocks/1` returns `[]` until the block scanner exists, and that empty list does not mean the file has no blocks. `ASDF.tree/1` does not read past the YAML `...` line.
+`open/2` scans block headers and does not read payloads. `info.blocks_scanned` is true. `ASDF.blocks/1` returns the headers. An ndarray in the tree is an `%ASDF.Array{}`; `ASDF.read/2` returns that view and `ASDF.Array.to_list/1` is what decodes bytes. `bzp2` and external URIs are not read.
 
 ## Conformance target
 

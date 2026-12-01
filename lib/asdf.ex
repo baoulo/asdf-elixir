@@ -5,15 +5,17 @@ defmodule ASDF do
   This is the scientific ASDF format (`#ASDF` files). It is not the asdf
   version manager.
 
-  `open/2` reads the header and the YAML tree. It does not read block
-  payloads. `blocks/1` stays empty until the block scanner is in place;
-  `info/1` reports `blocks_scanned: false` so an empty block list is not
-  mistaken for a file with no blocks.
+  `open/2` reads the header, the YAML tree, and block headers. It does not
+  read block payloads. `info/1` reports `blocks_scanned: true` and
+  `block_count` after that scan. ndarray nodes in the tree are
+  `%ASDF.Array{}` views. `read/2` returns one of those views; `stream/2`
+  yields axis-0 chunks.
 
   Unknown YAML tags are `%ASDF.Tagged{}` values. Their tag field is a
   string. The parser does not create atoms from file contents.
   """
 
+  alias ASDF.Block
   alias ASDF.Error
   alias ASDF.Handle
   alias ASDF.Info
@@ -60,10 +62,9 @@ defmodule ASDF do
   def close!(handle), do: unwrap!(close(handle))
 
   @doc """
-  Header version, standard-version comment, and tree size.
+  Header version, standard-version comment, tree size, and block count.
 
-  Block payloads are not read. `block_count` is nil because blocks are not
-  scanned yet.
+  Block payloads are not read.
   """
   @spec info(Handle.t()) :: {:ok, Info.t()} | {:error, Error.t()}
   def info(%Handle{} = handle), do: ASDF.Reader.info(handle)
@@ -75,7 +76,8 @@ defmodule ASDF do
   def info!(handle), do: unwrap!(info(handle))
 
   @doc """
-  The YAML tree. Array blocks, if the file has any, are not decoded.
+  The YAML tree. ndarray nodes are lazy `%ASDF.Array{}` values. Their
+  payloads are not decoded.
   """
   @spec tree(Handle.t()) :: {:ok, term()} | {:error, Error.t()}
   def tree(%Handle{} = handle), do: ASDF.Reader.tree(handle)
@@ -87,10 +89,7 @@ defmodule ASDF do
   def tree!(handle), do: unwrap!(tree(handle))
 
   @doc """
-  The tree again.
-
-  When ndarray nodes exist they stay lazy. Until the block scanner runs,
-  this is the same value as `tree/1`.
+  The tree again. ndarray nodes stay lazy, same as `tree/1`.
   """
   @spec metadata(Handle.t()) :: {:ok, term()} | {:error, Error.t()}
   def metadata(%Handle{} = handle), do: tree(handle)
@@ -102,19 +101,47 @@ defmodule ASDF do
   def metadata!(handle), do: unwrap!(metadata(handle))
 
   @doc """
-  Block headers.
-
-  Not scanned yet. Returns `{:ok, []}` while `info/1` reports
-  `blocks_scanned: false`.
+  Block headers. Payloads are not included.
   """
-  @spec blocks(Handle.t()) :: {:ok, []} | {:error, Error.t()}
+  @spec blocks(Handle.t()) :: {:ok, [Block.t()]} | {:error, Error.t()}
   def blocks(%Handle{} = handle), do: ASDF.Reader.blocks(handle)
 
   @doc """
   Like `blocks/1`, but raises `ASDF.Error`.
   """
-  @spec blocks!(Handle.t()) :: []
+  @spec blocks!(Handle.t()) :: [Block.t()]
   def blocks!(handle), do: unwrap!(blocks(handle))
+
+  @doc """
+  Walks `path` from the tree root.
+
+  String steps are mapping keys. Non-negative integers index a YAML
+  sequence. `%ASDF.Tagged{}` nodes are stepped through. An ndarray is
+  returned as an `%ASDF.Array{}` and is not decoded.
+  """
+  @spec read(Handle.t(), [String.t() | non_neg_integer()]) :: {:ok, term()} | {:error, Error.t()}
+  def read(%Handle{} = handle, path) when is_list(path), do: ASDF.Reader.read(handle, path)
+
+  @doc """
+  Like `read/2`, but raises `ASDF.Error`.
+  """
+  @spec read!(Handle.t(), [String.t() | non_neg_integer()]) :: term()
+  def read!(handle, path), do: unwrap!(read(handle, path))
+
+  @doc """
+  A stream of axis-0 chunks for the ndarray at `path`.
+
+  Stopping the stream closes the descriptor it opened. The handle stays open.
+  """
+  @spec stream(Handle.t(), [String.t() | non_neg_integer()]) ::
+          {:ok, Enumerable.t()} | {:error, Error.t()}
+  def stream(%Handle{} = handle, path) when is_list(path), do: ASDF.Reader.stream(handle, path)
+
+  @doc """
+  Like `stream/2`, but raises `ASDF.Error`.
+  """
+  @spec stream!(Handle.t(), [String.t() | non_neg_integer()]) :: Enumerable.t()
+  def stream!(handle, path), do: unwrap!(stream(handle, path))
 
   defp unwrap!({:ok, value}), do: value
   defp unwrap!(:ok), do: :ok
