@@ -158,6 +158,28 @@ defmodule ASDF do
   @spec validate!(Handle.t()) :: [ASDF.Warning.t()]
   def validate!(handle), do: unwrap!(validate(handle))
 
+  @doc """
+  Writes one ASDF 1.0.0 file.
+
+  `sink` is a path, or `:binary` when the caller wants `{:ok, bytes}`.
+  See `ASDF.Writer` for tags, blocks, and external paths.
+  """
+  @spec write(Path.t() | :binary, term(), keyword()) ::
+          :ok | {:ok, binary()} | {:error, Error.t()}
+  def write(sink, tree, opts \\ []) when is_list(opts), do: ASDF.Writer.write(sink, tree, opts)
+
+  @doc """
+  Like `write/3`, but raises `ASDF.Error`.
+  """
+  @spec write!(Path.t() | :binary, term(), keyword()) :: :ok | binary()
+  def write!(sink, tree, opts \\ []) do
+    case write(sink, tree, opts) do
+      :ok -> :ok
+      {:ok, binary} when is_binary(binary) -> binary
+      {:error, %Error{} = error} -> raise error
+    end
+  end
+
   defp unwrap!({:ok, value}), do: value
   defp unwrap!(:ok), do: :ok
   defp unwrap!({:error, %Error{} = error}), do: raise(error)

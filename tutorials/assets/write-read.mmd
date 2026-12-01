@@ -1,0 +1,4 @@
+flowchart LR
+  tree["Elixir tree"] --> writer["ASDF.write/3"]
+  writer --> file["#ASDF 1.0.0 file"]
+  file --> reader["ASDF.open/2"]

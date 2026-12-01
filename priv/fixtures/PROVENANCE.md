@@ -18,6 +18,8 @@ Upstream for `priv/schemas/`:
 | `test/fixtures/metadata.asdf` | written for this repository | BSD-3-Clause (this project) | header plus a YAML tree, no blocks |
 | `test/fixtures/truncated_tree.asdf` | written for this repository | BSD-3-Clause (this project) | tree with no `...` line |
 | `tutorials/fixtures/metadata.asdf` | copy of `test/fixtures/metadata.asdf` | BSD-3-Clause (this project) | tutorial sample |
+| `test/fixtures/written_tree.asdf` | written by `ASDF.write/3` in this repository | BSD-3-Clause (this project) | tree only, no blocks; the default test does not need Python |
+| `tutorials/fixtures/written_tree.asdf` | copy of `test/fixtures/written_tree.asdf` | BSD-3-Clause (this project) | tutorial sample |
 | `test/fixtures/int32_block.asdf` | written for this repository | BSD-3-Clause (this project) | one little-endian int32 block and a matching index |
 | `test/fixtures/truncated_block.asdf` | written for this repository | BSD-3-Clause (this project) | block magic with a short header |
 | `tutorials/fixtures/int32_block.asdf` | copy of `test/fixtures/int32_block.asdf` | BSD-3-Clause (this project) | tutorial sample |

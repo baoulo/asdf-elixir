@@ -7,6 +7,8 @@ Not published to Hex.
 ### Added
 
 - Project baseline: Mix, formatter, Credo, ExUnit, StreamData, ExDoc, Dialyzer (optional), Benchee harness, CI for Linux x86_64 and macOS arm64.
+- `ASDF.write/3` writes a 1.0.0 file: YAML 1.1, explicit core tags, block headers, checksums, and a block index. Unknown tags and ndarray byte order are preserved. External paths are written only under a caller-supplied root, and `..` is rejected.
+- Python asdf 6.0.0 is the pinned oracle in `test/support/python_asdf.exs`. It was not installed on 2026-11-30, so that comparison was not run. `test/fixtures/written_tree.asdf` is the in-repo file `mix test` reads instead.
 - `ASDF.validate/1` checks vendored core schemas from asdf-standard 1.5.0 (`daff9d5`, manifest `core-1.5.0`) with the JSON Schema draft-04 vocabulary. `$ref` stays inside that set. Unit, time, FITS, and WCS schemas are not vendored.
 - `ASDF.Registry.register/2` installs a handler for one tag. Unregistered tags stay `%ASDF.Tagged{}`. The tag string is not turned into a module.
 - `ASDF.open/2` scans block headers after the tree and leaves payloads unread. `ASDF.blocks/1` returns `%ASDF.Block{}` headers. `info.blocks_scanned` is true and `block_count` is the number of headers.

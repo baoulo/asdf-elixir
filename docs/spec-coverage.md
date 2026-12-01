@@ -26,5 +26,6 @@ Authoritative text: ASDF standard 1.5.0, file layout and versioning chapters at 
 | SCHEMA-2 | ndarray schema self-reference | core ndarray schema | `resolve ndarray-1.0.0` returns `:cyclic_ref` | partial (not expanded) |
 | SCHEMA-3 | Unit, time, FITS, WCS schemas | core-1.5.0 manifest also lists these | exclusions recorded; refs accept nothing | unsupported |
 | REG-1 | Opt-in tag handler | implementation, not a file-chosen module | registered note tag; unknown tag stays tagged | implemented |
-| WRITE-1 | Canonical writer | file layout | — | unsupported |
-| REF-1 | Differential test against Python asdf 6.0.0 | reference implementation | — | not run |
+| WRITE-1 | Canonical writer | file layout | `ASDF.WriterTest` nested tree, endianness, zlib, empty array, external `..` | implemented |
+| WRITE-2 | External path guard | file layout, external arrays | `..` and absolute paths are `:external_disabled` | implemented |
+| REF-1 | Differential test against Python asdf 6.0.0 | reference implementation | `ASDF.PythonOracleTest` records `:not_installed` | not run |

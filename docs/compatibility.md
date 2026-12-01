@@ -2,29 +2,29 @@
 
 Status values: **implemented**, **partial**, **unsupported**, **not run**. "Not run" means the check was not executed. It is not a pass.
 
-Library version: 0.1.0 (unreleased). Conformance target: ASDF standard 1.5.0, file format 1.0.z. Updated for Stage 3.
+Library version: 0.1.0 (unreleased). Conformance target: ASDF standard 1.5.0, file format 1.0.z. Updated for Stage 4.
 
 ## Capability matrix
 
 | Capability | Read | Write | Notes |
 | --- | --- | --- | --- |
-| Header `#ASDF 1.0.z` | implemented | unsupported | `ASDF.Header.parse/1` |
+| Header `#ASDF 1.0.z` | implemented | implemented | `ASDF.Header.parse/1`, `ASDF.write/3` |
 | Comment lines before the tree | implemented | unsupported | counted, not interpreted |
 | `#ASDF_STANDARD` comment | implemented | unsupported | at most one |
-| YAML tree | implemented | unsupported | one `%YAML 1.1` document; `ASDF.open/2` |
-| Tags preserved | implemented | unsupported | `%ASDF.Tagged{}`; no module is named by the tag |
+| YAML tree | implemented | implemented | one `%YAML 1.1` document; keys are sorted on write |
+| Tags preserved | implemented | implemented | `%ASDF.Tagged{}`; unknown tags are written as `!<uri>` |
 | Merge keys (`<<`) | partial | unsupported | kept as a normal key; not expanded |
-| Block headers | implemented | unsupported | magic, `header_size`, flags, sizes, optional MD5 |
-| Block index | implemented | unsupported | must match the forward scan; permissive mode keeps the scan |
-| ndarray 1.0.0 / 1.1.0 | implemented | unsupported | inline, block `source`, integer, float, bool, ascii, one-level records, complex |
-| zlib blocks | implemented | unsupported | `:zlib`, capped at `data_size` |
+| Block headers | implemented | implemented | magic, `header_size`, flags, sizes, MD5 of the used bytes |
+| Block index | implemented | implemented | writer emits offsets from the bytes it just wrote |
+| ndarray 1.0.0 / 1.1.0 | implemented | partial | read covers the stage 2 types; write emits contiguous blocks and preserves byte order |
+| zlib blocks | implemented | implemented | `:zlib`, capped at `data_size` on read; `compression: :zlib` on write |
 | bzp2 blocks | unsupported | unsupported | `reason: :unsupported_compression` |
 | Streamed blocks | partial | unsupported | read to EOF; write is unsupported |
 | JSON / YAML schema validation | partial | unsupported | core schemas from commit `daff9d5`; draft-04 vocabulary; ndarray self-ref is `:cyclic_ref` |
 | Registry of tag handlers | implemented | unsupported | opt-in `ASDF.Registry.register/2`; default leaves `%ASDF.Tagged{}` |
 | Astronomy, unit, time, FITS tags | unsupported | unsupported | preserved only, never executed; their schemas are not vendored |
-| External paths and URLs | partial | unsupported | the URI is kept; it is not opened (`:external_disabled`) |
-| Python asdf 6.0.0 round trip | not run | not run | package not installed |
+| External paths and URLs | partial | partial | read never opens the URI; write allows a relative path under `external_root` when `allow_external: true`, and rejects `..` |
+| Python asdf 6.0.0 round trip | not run | not run | `python3 -c "import asdf"` failed on 2026-11-30; helper is `test/support/python_asdf.exs` |
 | macOS arm64 CI | not run | not run | workflow is in-tree; this machine has not executed GitHub Actions |
 | Linux x86_64 CI | not run | not run | same |
 

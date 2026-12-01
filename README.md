@@ -15,7 +15,8 @@ The library is unpublished. Hex had no package named `asdf` when the name was ch
 | YAML 1.1 tree, tags kept as `%ASDF.Tagged{}` | implemented |
 | Block headers, block index, zlib, lazy ndarray read | implemented |
 | Core schema check (`ASDF.validate/1`) and opt-in tag handlers | implemented |
-| `bzp2`, external URLs, unit/time/FITS schemas, writer | not implemented |
+| Writer for YAML, blocks, zlib, and guarded relative paths | implemented |
+| `bzp2`, external URLs, streamed writes, unit/time/FITS schemas | not implemented |
 
 ```elixir
 {:ok, handle} = ASDF.open("example.asdf")
