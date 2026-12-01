@@ -12,15 +12,17 @@ The library is unpublished. Hex had no package named `asdf` when the name was ch
 | --- | --- |
 | File-format header `#ASDF 1.0.z` | implemented |
 | `#ASDF_STANDARD` comment | implemented |
-| YAML tree, blocks, arrays, schemas, writer | not implemented |
-
-`ASDF.Header.parse/1` returns `{:ok, header}` or `{:error, %ASDF.Error{}}`. The open/read/write API in the implementation prompt is still a proposal.
+| YAML 1.1 tree, tags kept as `%ASDF.Tagged{}` | implemented |
+| Block headers, arrays, schemas, writer | not implemented |
 
 ```elixir
-{:ok, header} = ASDF.Header.parse("#ASDF 1.0.0\n#ASDF_STANDARD 1.5.0\n")
-header.format_version
-# {1, 0, 0}
+{:ok, handle} = ASDF.open("example.asdf")
+{:ok, info} = ASDF.info(handle)
+{:ok, tree} = ASDF.tree(handle)
+:ok = ASDF.close(handle)
 ```
+
+`info.blocks_scanned` is false. `ASDF.blocks/1` returns `[]` until the block scanner exists, and that empty list does not mean the file has no blocks. `ASDF.tree/1` does not read past the YAML `...` line.
 
 ## Conformance target
 

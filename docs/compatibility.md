@@ -2,7 +2,7 @@
 
 Status values: **implemented**, **partial**, **unsupported**, **not run**. "Not run" means the check was not executed. It is not a pass.
 
-Library version: 0.1.0 (unreleased). Conformance target: ASDF standard 1.5.0, file format 1.0.z. Updated for Stage 0.
+Library version: 0.1.0 (unreleased). Conformance target: ASDF standard 1.5.0, file format 1.0.z. Updated for Stage 1.
 
 ## Capability matrix
 
@@ -11,8 +11,9 @@ Library version: 0.1.0 (unreleased). Conformance target: ASDF standard 1.5.0, fi
 | Header `#ASDF 1.0.z` | implemented | unsupported | `ASDF.Header.parse/1` |
 | Comment lines before the tree | implemented | unsupported | counted, not interpreted |
 | `#ASDF_STANDARD` comment | implemented | unsupported | at most one |
-| YAML tree | unsupported | unsupported | Stage 1 |
-| Tags preserved | unsupported | unsupported | Stage 1 |
+| YAML tree | implemented | unsupported | one `%YAML 1.1` document; `ASDF.open/2` |
+| Tags preserved | implemented | unsupported | `%ASDF.Tagged{}`; no module is named by the tag |
+| Merge keys (`<<`) | partial | unsupported | kept as a normal key; not expanded |
 | Block headers | unsupported | unsupported | Stage 2 |
 | Block index | unsupported | unsupported | Stage 2 |
 | ndarray 1.0.0 / 1.1.0 | unsupported | unsupported | Stage 2 |

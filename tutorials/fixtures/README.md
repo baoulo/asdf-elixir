@@ -1,3 +1,3 @@
 # Tutorial fixtures
 
-Empty until an article leaves outline status. Generated files are preferred. Upstream files need an entry in `priv/fixtures/PROVENANCE.md`.
+`metadata.asdf` is a copy of `test/fixtures/metadata.asdf`, written for this repository. See `priv/fixtures/PROVENANCE.md`.

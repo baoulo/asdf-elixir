@@ -5,8 +5,8 @@ Unpublished drafts and outlines for the Advanced Scientific Data Format. Start w
 | # | Article | Status |
 | --- | --- | --- |
 | 1 | [Why scientists invented ASDF](01-why-asdf.md) | outline |
-| 2 | [Anatomy of an ASDF file](02-anatomy.md) | outline |
-| 3 | [Opening a dataset](03-opening.md) | outline |
+| 2 | [Anatomy of an ASDF file](02-anatomy.md) | draft |
+| 3 | [Opening a dataset](03-opening.md) | draft |
 | 4 | [Safe YAML, tags, and schemas](04-safe-yaml-schema.md) | outline |
 | 5 | [Arrays, shapes, strides, endianness](05-arrays.md) | outline |
 | 6 | [Extensions without executing tags](06-extensions.md) | outline |

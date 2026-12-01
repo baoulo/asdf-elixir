@@ -52,7 +52,11 @@ Also from the surrounding chapters, and treated as normative for this library:
 - The `//` key is a human comment convention. Schemas and this library must not treat it as a control key.
 - Comments inside the YAML document are not part of the data model. Our writer will not promise to preserve them.
 
-The 1.0.3 subset chapter has no further numbered exclusions (no explicit ban list for merge keys, timestamps, or `!!binary`). Those features are recorded as **unspecified by the subset chapter we could retrieve**. Stage 1 will accept them only as ordinary YAML 1.1 values (timestamps as tagged or string data, not as Elixir date structs) and will document the choice in the compatibility matrix. Merge keys (`<<`) are a YAML 1.1 language feature. If yamerl expands them, Stage 1 tests will show that and the matrix will say so. We will not invent a ban the spec text does not state.
+The 1.0.3 subset chapter has no further numbered exclusions (no explicit ban list for merge keys, timestamps, or `!!binary`). Those features are recorded as **unspecified by the subset chapter we could retrieve**.
+
+Stage 1 checked yamerl 0.10.0's token stream: a merge key is a scalar `"<<"` plus a value. This library does not expand it. Timestamps that are plain scalars stay strings, because the resolver only classifies null, bool, int, and float. An explicit `!!binary` node is base64-decoded. `!!str`, `!!int`, `!!float`, `!!bool`, and `!!null` are honored. Every other tag is `%ASDF.Tagged{}`.
+
+yamerl emits anchors for flow collections after `collection_start`, with a column to the left of the `{`. The constructor attaches that anchor to the open collection. Block anchors arrive before the node and are applied to the next node.
 
 ## Tags and schemas
 

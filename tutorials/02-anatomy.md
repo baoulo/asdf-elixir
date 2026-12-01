@@ -2,7 +2,7 @@
 title: "Anatomy of an ASDF File: YAML Tree and Binary Blocks"
 abstract: "The header is one line. The tree is one YAML 1.1 document. Blocks are length-prefixed binary chunks, and the index at the end is optional."
 stage: 1
-status: outline
+status: draft
 date: 2026-11-30
 keywords: [asdf, yaml, blocks]
 prerequisites: [01-why-asdf.md]
@@ -14,31 +14,80 @@ references:
 
 # Anatomy of an ASDF file
 
-## Problem
+A reader that treats the whole file as YAML stops being a YAML parser at the first block. The block magic byte `0xD3` is not UTF-8. A reader that treats the whole file as binary never sees that `hello: world` is a string and `yes` is a boolean.
 
-A reader that treats the whole file as YAML will stop being a YAML parser at the first block, because the block magic byte `0xD3` is not UTF-8. A reader that treats the whole file as binary will miss the tree.
+## The bytes
 
-## On disk
+The file-layout chapter requires this order:
 
-Sections, in order: header, comments, tree, blocks, block index. The tree ends at a line that is `...`. Diagram: `tutorials/assets/file-layout.mmd`. A second diagram of the block header (magic, header_size, flags, compression, three sizes, checksum) is added when Stage 2 lands.
+1. `#ASDF 1.0.0` and a newline.
+2. Optional comment lines, each starting with `#`. `#ASDF_STANDARD 1.5.0` is one of those comments. The versioning chapter uses it for the specification version. The header grammar does not require it.
+3. One YAML 1.1 document, opened with `%YAML 1.1` and `---`, closed by a line that is `...`.
+4. Zero or more blocks. Not read yet.
+5. An optional block index. Not read yet.
 
-## Standard versus this library
+```mermaid
+flowchart LR
+  header["#ASDF 1.0.z"] --> comments["# comments"]
+  comments --> tree["YAML 1.1 tree"]
+  tree --> blocks["blocks, not scanned yet"]
+```
 
-The standard says the tree may be omitted and the index may be omitted. This library will scan blocks when the index is absent. That behavior is not implemented in the outline.
+The source for that sketch is `tutorials/assets/file-layout.mmd`.
 
-## Example
+The tree in `tutorials/fixtures/metadata.asdf` is a mapping tagged `tag:stsci.edu:asdf/core/asdf-1.1.0`. The `%TAG` directive makes `!core/asdf-1.1.0` that URI. A nested `!core/software-1.0.0` stays a tagged mapping. This library does not turn the tag string into a module.
 
-placeholder: Stage 1 replaces this with `ASDF.open/1` on a metadata-only fixture and `ASDF.tree/1`.
+## What the standard requires, and what this code does
+
+The standard says unknown tags are retained and must not fail the read. `ASDF.YAML` builds the tree from `yamerl_parser` tokens and stores the tag on `%ASDF.Tagged{tag, value}`. yamerl's own option for unrecognized tags drops the tag, so it is not used.
+
+Mapping keys may only be booleans, integers, or strings. A float key is `{:error, %ASDF.Error{reason: :invalid_key}}`.
+
+Merge keys (`<<`) are a YAML 1.1 feature the subset chapter we could retrieve does not mention. They stay as the key `"<<"`. They are not expanded. That is a choice, recorded in `docs/specification-notes.md`.
+
+Aliases share the anchored term. A list of a thousand aliases is still rejected, because the list itself is large (`:too_many_aliases`).
+
+## A file with no blocks
+
+```elixir
+{:ok, handle} = ASDF.open("tutorials/fixtures/metadata.asdf")
+{:ok, info} = ASDF.info(handle)
+{:ok, tree} = ASDF.tree(handle)
+IO.inspect(info.format_version)
+IO.inspect(info.standard_version)
+IO.inspect(tree.tag)
+IO.inspect(tree.value["hello"])
+IO.inspect(tree.value["ok"])
+ASDF.close(handle)
+```
+
+Observed on Elixir 1.18.4 / OTP 28.1, library 0.1.0, against that fixture:
+
+```text
+{1, 0, 0}
+{1, 5, 0}
+"tag:stsci.edu:asdf/core/asdf-1.1.0"
+"world"
+true
+```
+
+`yes` became `true`. The quoted string `"0.1.0"` in the software node stayed a string. `info.blocks_scanned` is `false`: the empty list from `ASDF.blocks/1` means "not scanned", not "this file has no blocks".
 
 ## What can go wrong
 
-placeholder: a tree with no closing `...` returns a truncation error and does not read further bytes as YAML.
+`test/fixtures/truncated_tree.asdf` has a header and a YAML document with no closing `...` line.
+
+```elixir
+{:error, %ASDF.Error{reason: :truncated_tree}} = ASDF.open("test/fixtures/truncated_tree.asdf")
+```
+
+The parser does not keep reading until it finds something that looks like YAML. The file-layout chapter says the document ends at that marker. A missing marker is a truncated tree.
 
 ## Exercise
 
-placeholder: delete the `...` line from the fixture and report the reason atom.
+Add a second root document to a copy of the fixture (`---` after the first `...`). `ASDF.open/1` should return `:multiple_documents`. Then put the key `1.5` in the mapping and confirm the reason is `:invalid_key`.
 
 ## Links
 
-- Specification: file layout
-- Modules: `ASDF.Header`, later `ASDF.Tree` and `ASDF.Block`
+- Specification: [file layout](https://www.asdf-format.org/projects/asdf-standard/en/latest/file_layout.html)
+- Modules: `ASDF.Header`, `ASDF.Tree`, `ASDF.YAML`, `ASDF.Tagged`

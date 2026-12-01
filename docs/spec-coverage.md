@@ -10,9 +10,11 @@ Authoritative text: ASDF standard 1.5.0, file layout and versioning chapters at 
 | FF-COMMENT-1 | Comment lines begin with `#` and end before the tree | file layout, Comments | `accepts a CR LF header and leaves the tree unconsumed` | implemented |
 | FF-STD-1 | `#ASDF_STANDARD` comment carries the spec version | versioning chapter example | golden fixture | implemented |
 | FF-STD-2 | A second `#ASDF_STANDARD` comment | not specified; we reject | `rejects a second standard-version comment` | implemented (local rule) |
-| YAML-1 | `%YAML 1.1` tree, one document | file layout, Tree | — | unsupported |
-| YAML-2 | Mapping keys restricted to bool, int, str | YAML subset | — | unsupported |
-| YAML-3 | Unknown tags retained | Tags chapter | — | unsupported |
+| YAML-1 | `%YAML 1.1` tree, one document | file layout, Tree | `ASDF.YAMLTest`, `ASDF.OpenTest` golden fixture | implemented |
+| YAML-2 | Mapping keys restricted to bool, int, str | YAML subset | `rejects a float key` | implemented |
+| YAML-3 | Unknown tags retained | Tags chapter | `keeps a block anchor and does not create atoms` | implemented |
+| YAML-4 | Alias expansion must be bounded | implementation limit, not a spec sentence | `rejects alias bombs` | implemented |
+| YAML-5 | Merge key `<<` | not in the retrieved subset chapter | `does not expand merge keys` | partial (not expanded) |
 | BLOCK-1 | Block magic, `header_size`, flags, sizes, checksum | file layout, Blocks | — | unsupported |
 | BLOCK-2 | Block index checks | file layout, Block index | — | unsupported |
 | BLOCK-3 | zlib compression | file layout, Compression | — | unsupported |
