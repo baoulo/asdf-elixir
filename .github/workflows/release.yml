@@ -68,8 +68,9 @@ jobs:
 
       - name: Tag matches mix.exs
         run: |
+          mix compile
           version="${GITHUB_REF_NAME#v}"
-          mix_version="$(mix eval 'IO.write(Mix.Project.config()[:version])')"
+          mix_version="$(mix eval 'IO.write(Mix.Project.config()[:version])' | awk 'NF { line = $0 } END { printf "%s", line }')"
           if [ "$version" != "$mix_version" ]; then
             echo "tag ${GITHUB_REF_NAME} does not match mix.exs version ${mix_version}"
             exit 1
