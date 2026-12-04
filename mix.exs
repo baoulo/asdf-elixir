@@ -1,20 +1,25 @@
 defmodule ASDF.MixProject do
   use Mix.Project
 
+  @version "0.1.0"
+  @source_url "https://github.com/baoulo/asdf-elixir"
+
   def project do
     [
       app: :asdf,
       aliases: aliases(),
-      version: "0.1.0",
+      version: @version,
       elixir: "~> 1.17",
       start_permanent: Mix.env() == :prod,
       elixirc_paths: elixirc_paths(Mix.env()),
-      description: "Reader and writer for the Advanced Scientific Data Format (ASDF).",
+      description:
+        "Read and write Advanced Scientific Data Format (ASDF) 1.5.0 files from Elixir.",
       package: package(),
       deps: deps(),
       docs: docs(),
       test_coverage: [summary: [threshold: 0]],
-      dialyzer: [plt_add_apps: [:mix, :yamerl]]
+      dialyzer: [plt_add_apps: [:mix, :yamerl]],
+      source_url: @source_url
     ]
   end
 
@@ -39,17 +44,39 @@ defmodule ASDF.MixProject do
       licenses: ["BSD-3-Clause"],
       maintainers: ["Thanos Vassilakis"],
       links: %{
+        "GitHub" => @source_url,
         "ASDF Standard" => "https://www.asdf-format.org/projects/asdf-standard/en/latest/"
       },
-      files: ~w(lib priv mix.exs README.md CHANGELOG.md LICENSE)
+      files: ~w(
+        lib
+        priv
+        mix.exs
+        README.md
+        CHANGELOG.md
+        LICENSE
+        docs/quick-start.md
+        docs/guide.md
+        docs/compatibility.md
+        docs/spec-coverage.md
+        docs/asdf.jpeg
+      )
     ]
   end
 
   defp docs do
     [
       main: "readme",
-      extras: ["README.md", "CHANGELOG.md", "docs/compatibility.md", "docs/spec-coverage.md"],
-      source_url: nil
+      source_url: @source_url,
+      source_ref: "v#{@version}",
+      assets: %{"docs" => "docs"},
+      extras: [
+        "README.md": [title: "ASDF (Advanced Scientific Data Format)"],
+        "docs/quick-start.md": [title: "Quick Start"],
+        "docs/guide.md": [title: "Guide"],
+        "docs/compatibility.md": [title: "Compatibility"],
+        "docs/spec-coverage.md": [title: "Specification coverage"],
+        "CHANGELOG.md": [title: "Changelog"]
+      ]
     ]
   end
 

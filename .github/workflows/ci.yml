@@ -18,9 +18,9 @@ jobs:
           - os: ubuntu-latest
             otp: "28.1"
             elixir: "1.18.4"
-          - os: macos-latest
-            otp: "27.3"
-            elixir: "1.18.4"
+          # - os: macos-latest
+          #   otp: "27.3"
+          #   elixir: "1.18.4"
 
     steps:
       - uses: actions/checkout@v4

@@ -2,7 +2,7 @@
 
 Status values: **implemented**, **partial**, **unsupported**, **not run**. "Not run" means the check was not executed. It is not a pass.
 
-Library version: 0.1.0 (unreleased). Conformance target: ASDF standard 1.5.0, file format 1.0.z. Updated for Stage 5.
+Library version: 0.1.0. Conformance target: ASDF standard 1.5.0, file format 1.0.z.
 
 ## Capability matrix
 

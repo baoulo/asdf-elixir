@@ -1,6 +1,6 @@
 # Specification coverage
 
-Authoritative text: ASDF standard 1.5.0, file layout and versioning chapters at https://www.asdf-format.org/projects/asdf-standard/en/latest/ , plus the YAML subset rules recorded in `docs/specification-notes.md`. Reference software: Python asdf 6.0.0 (behavior only; the written spec wins).
+Authoritative text: ASDF standard 1.5.0, file layout and versioning chapters at https://www.asdf-format.org/projects/asdf-standard/en/latest/ . The YAML subset this library accepts is described in the [Guide](guide.md). Reference software: Python asdf 6.0.0 (behavior only; the written spec wins).
 
 | ID | Spec item | Source | Test | Status |
 | --- | --- | --- | --- | --- |

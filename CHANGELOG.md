@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.1.0 — unreleased
+## 0.1.0
 
-Not published to Hex.
+First release. Reads and writes ASDF standard 1.5.0 (file format 1.0.z).
 
 ### Added
 

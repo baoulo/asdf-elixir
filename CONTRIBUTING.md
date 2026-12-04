@@ -19,7 +19,7 @@ mix credo --strict
 - Do not allocate from a size field before checking it against `ASDF.Limits` and the file size.
 - Do not follow an external path or URL unless the caller passed the explicit option for that call.
 - Do not describe a feature as conforming if `docs/compatibility.md` does not list it as tested.
-- Do not publish to Hex, and do not push, unless the maintainer asked for that in the same request.
+- Do not publish to Hex from a laptop, and do not push, unless the maintainer asked for that in the same request. A release is the tag `vX.Y.Z`, which runs `.github/workflows/release.yml`.
 - Keep stage reports in `docs/stages/` honest about tests that were not run.
 
 ## Commits
