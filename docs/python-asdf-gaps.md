@@ -98,61 +98,19 @@ These stay. They reject inputs the Python defaults accept, and they are checks r
 
 ## Roadmap
 
-Ordered by what changes interchange with asdf 6.0.0. A later phase waits on the measurement in the first, because the tables above are unread against a live Python process.
+0.1.0 is the current release. Each version below is one delivery. The same list is on the landing page. The checks in [Stricter on purpose](#stricter-on-purpose) stay in every release.
 
-The checks in [Stricter on purpose](#stricter-on-purpose) stay. Astronomy types stay tagged until a separate package exists. asdf 6.0.0 draws that same line: units, time, FITS, coordinates, transforms, and GWCS are asdf-astropy and gwcs, and they are absent from core-1.6.0.
+| Release | Delivery | Done when |
+| --- | --- | --- |
+| 0.2.0 | Ordinary files round-trip with asdf 6.0.0 | A written file and an uncompressed default Python file open in the other library. The written file uses one manifest: the standard comment, ndarray tags including float16, and integer tags agree, and `history` and `asdf_library` are written when that schema requires them. asdf 6.0.0 reads back a map plus C-contiguous int, float64, float32, and float16 arrays. The Python file carries core schemas 1.6.0, history, a checksum, and a block index; the numeric block decodes and history stays `%ASDF.Tagged{}`. YAML `.inf` and `.nan`, and non-finite float16 and float32 payloads, open as an explicit term. Finite float16 and float32 stay bit containers, and `widen: true` still raises on a non-finite value. The oracle runs. |
+| 0.3.0 | `bzp2` and `lz4` blocks | A `bzp2` block round-trips. An `lz4` block round-trips when the codec is available. Any other compression label remains an error. |
+| 0.4.0 | String and structured columns | `ucs4` and a structured dtype round-trip. |
+| 0.5.0 | Strided arrays | A negative stride round-trips. `ASDF.Array.slice/2` accepts an array that is not C order. |
+| 0.6.0 | Streamed blocks | A streamed shape `*` round-trips: one uncompressed last block, and no block index. |
+| 0.7.0 | External blocks | An external block is written as a sibling file under `external_root` and opened on read. A path with `..`, a leading `/`, or a `://` URI remains rejected. |
+| 0.8.0 | Complex binary samples | complex64 and complex128 arrays round-trip as binary blocks. |
+| 0.9.0 | Cyclic trees | A cyclic mapping round-trips through anchors and aliases. |
+| 0.10.0 | Integer and boolean keys | Integer and boolean mapping keys round-trip. |
+| 0.11.0 | Validated writes | `ASDF.write/3` validates the tree before it returns, including the ndarray schemas that 0.1.0 skips. |
 
-### 1. Measure a default file
-
-This is first because the oracle is not run. The later work is a reading of source until a real file crosses both libraries.
-
-- Run the existing three-key oracle against an installed asdf 6.0.0.
-- Extend it to one file Python writes with default settings: the 1.6.0 comment, history, one C-contiguous integer block, a checksum, and a block index. Record whether this library opens it, and whether asdf 6.0.0 opens a file this library writes.
-- Read the core-1.5.0 manifest for `ndarray-1.0.0`, `ndarray-1.1.0`, and `integer-1.1.0`, and read whether `asdf-1.1.0` requires `history`.
-
-### 2. Put each written file on one manifest
-
-Every file this library writes is affected. The comment and the ndarray tag have to name tags that one manifest lists. Raising the comment to 1.6.0 while `ndarray-1.0.0` remains would put those arrays outside the manifest Python activates.
-
-- Pick core 1.5.0 or core 1.6.0 and emit only tags that manifest lists, including the float16 tag.
-- Vendor that manifest. For 1.6.0, move the standard comment, the ndarray tag, and the integer tag together.
-- Write `history` and `asdf_library` when the chosen schema requires them.
-
-### 3. Open a tree that contains non-finite numbers
-
-`.inf` and `.nan` abort open, so one scalar rejects the file. This runtime cannot store them as Elixir floats.
-
-- Represent non-finite YAML scalars, and non-finite float16 and float32 payloads, as an explicit value.
-- Leave finite float16 and float32 as bit containers. `widen: true` still raises on a non-finite value.
-
-### 4. Read the compressions Python ships
-
-An unknown compression label aborts open. `bzp2` is in every asdf 6.0.0 install. `lz4` is an optional extra, so it follows the built-in codec.
-
-- Read and write `bzp2`.
-- Read `lz4`, and write it when the codec is available.
-- Keep rejecting a compression label this library does not implement.
-
-### 5. Decode views, text, and external blocks
-
-These fail after a successful open. String columns, exploded products, and array views show up in pipeline files. External products are the case named for DKIST in the landing page: metadata that points at other files.
-
-- `ucs4`.
-- An external block whose path stays under the existing `external_root` rules.
-- Negative strides, and `slice` of an array that is not C order.
-- A streamed shape that uses `*`.
-- Structured dtypes on write as well as read.
-
-### 6. Write the rest of a core file
-
-- A streamed block.
-- Complex and structured binary payloads.
-- Anchors for a cyclic tree.
-- Integer and boolean mapping keys.
-- Schema validation on write, including the ndarray schemas that are skipped today as `:cyclic_ref`.
-
-### 7. Tooling, then scientific types
-
-`mix asdf.inspect` already covers the header half of `asdftool info`. Diff, edit, explode, implode, and search wait until the bytes above round-trip.
-
-Units, time, coordinates, FITS, transforms, and GWCS stay a separate package. Implementing them inside this library would copy asdf-astropy and gwcs, which the reference distribution keeps outside asdf.
+Diff, edit, explode, implode, and search are outside this series. So are units, time, coordinates, FITS, transforms, and GWCS. asdf 6.0.0 keeps those in asdf-astropy, gwcs, and `asdftool`.
