@@ -1,12 +1,13 @@
 # Release checklist
 
-A release is the tag `vX.Y.Z`. The tag must match `version` in `mix.exs`. Pushing that tag runs `.github/workflows/release.yml`: the test matrix, then Hex publish, then a GitHub release whose notes are the newest `CHANGELOG.md` section.
+A release is the tag `vX.Y.Z`. The tag must match `version` in `mix.exs`. Pushing that tag runs `.github/workflows/release.yml`: the test matrix, then Hex publish, then a GitHub release. The release notes are `docs/release-notes/release-notes-vX.Y.Z.md` when that file exists. Otherwise the workflow uses the newest `CHANGELOG.md` section.
 
 The repository secret `HEX_API_KEY` must be set before the first publish. The workflow publishes only from `baoulo/asdf-elixir`.
 
 ## Before the tag
 
 - `CHANGELOG.md` has a `## X.Y.Z` section, and that version is the one in `mix.exs`
+- `docs/release-notes/release-notes-vX.Y.Z.md` is optional. When it is absent, the GitHub release uses the newest `CHANGELOG.md` section
 - `docs/compatibility.md` still lists `bzp2`, external URLs, astronomy tags, streamed writes, and standard 1.6.0 as unsupported or not run
 - Python asdf 6.0.0 is either a recorded pass or still **not run**. Do not write "compatible with Python" from a skipped test
 - `mix format --check-formatted`

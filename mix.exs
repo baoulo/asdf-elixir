@@ -58,6 +58,7 @@ defmodule ASDF.MixProject do
         docs/guide.md
         docs/compatibility.md
         docs/spec-coverage.md
+        docs/python-asdf-gaps.md
         docs/asdf.jpeg
       )
     ]
@@ -75,6 +76,7 @@ defmodule ASDF.MixProject do
         "docs/guide.md": [title: "Guide"],
         "docs/compatibility.md": [title: "Compatibility"],
         "docs/spec-coverage.md": [title: "Specification coverage"],
+        "docs/python-asdf-gaps.md": [title: "Gaps with Python asdf"],
         "CHANGELOG.md": [title: "Changelog"]
       ]
     ]

@@ -1,0 +1,100 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: test (${{ matrix.os }}, OTP ${{ matrix.otp }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            otp: "27.3"
+            elixir: "1.18.4"
+          - os: ubuntu-latest
+            otp: "28.1"
+            elixir: "1.18.4"
+          - os: macos-latest
+            otp: "27.3"
+            elixir: "1.18.4"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: ${{ matrix.otp }}
+          elixir-version: ${{ matrix.elixir }}
+
+      - name: Dependencies
+        run: mix deps.get
+
+      - name: Format
+        run: mix format --check-formatted
+
+      - name: Credo
+        run: mix credo --strict
+
+      - name: Tests
+        run: mix test
+
+  publish:
+    name: Publish
+    needs: test
+    if: github.repository == 'baoulo/asdf-elixir'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "28.1"
+          elixir-version: "1.18.4"
+
+      - name: Dependencies
+        run: mix deps.get
+
+      - name: Tag matches mix.exs
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mix_version="$(mix eval 'IO.write(Mix.Project.config()[:version])')"
+          if [ "$version" != "$mix_version" ]; then
+            echo "tag ${GITHUB_REF_NAME} does not match mix.exs version ${mix_version}"
+            exit 1
+          fi
+
+      - name: Doctor
+        run: mix doctor
+
+      - name: Docs
+        run: mix docs --warnings-as-errors
+
+      - name: Publish to Hex.pm
+        env:
+          HEX_API_KEY: ${{ secrets.HEX_API_KEY }}
+        run: mix hex.publish --yes
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          notes="docs/release-notes/release-notes-v${version}.md"
+          if [ ! -f "$notes" ]; then
+            echo "no ${notes}; using the first CHANGELOG.md section"
+            notes="release-notes-v${version}.md"
+            awk 'BEGIN {emit = 0} /^## / {emit++; if (emit == 2) exit} emit >= 1 {print}' CHANGELOG.md > "$notes"
+          fi
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file "$notes"
