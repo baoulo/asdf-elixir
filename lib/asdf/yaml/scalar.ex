@@ -4,7 +4,8 @@ defmodule ASDF.YAML.Scalar do
 
   Quoted scalars never reach `resolve_plain/1`. Timestamps stay strings:
   the resolver only accepts null, bool, int, float, and everything else
-  is text. `.inf` and `.nan` become IEEE binary64 values.
+  is text. `.inf` and `.nan` are `{:unsupported_float, _}`: this runtime
+  rejects non-finite floats, and the YAML walker turns that into an error.
   """
 
   @bools %{
@@ -37,7 +38,35 @@ defmodule ASDF.YAML.Scalar do
   @float_exp ~r/\A[-+]?[0-9]+[eE][-+]?[0-9]+\z/
 
   @doc """
-  Resolves one plain (unquoted, untagged) scalar.
+  Resolves one plain scalar.
+
+  `text` is unquoted and untagged. Returns `nil` for `~`, `null`, `Null`,
+  and `NULL`. Returns `true` or `false` for the YAML 1.1 spellings `true`,
+  `false`, `yes`, `no`, `on`, and `off`, in any of the three casings.
+  Returns an integer for decimal, `0x` hex, and leading-zero octal text.
+  Returns a float for decimal and scientific text. Returns
+  `{:unsupported_float, "infinity"}` or `{:unsupported_float, "NaN"}` for
+  `.inf` and `.nan`. Any other text is returned unchanged. Does not raise.
+
+  ## Examples
+
+      iex> ASDF.YAML.Scalar.resolve_plain("on")
+      true
+
+      iex> ASDF.YAML.Scalar.resolve_plain("null")
+      nil
+
+      iex> ASDF.YAML.Scalar.resolve_plain("0x10")
+      16
+
+      iex> ASDF.YAML.Scalar.resolve_plain("010")
+      8
+
+      iex> ASDF.YAML.Scalar.resolve_plain("hello")
+      "hello"
+
+      iex> ASDF.YAML.Scalar.resolve_plain(".inf")
+      {:unsupported_float, "infinity"}
   """
   @spec resolve_plain(String.t()) :: term()
   def resolve_plain(text) when text in @nulls, do: nil
@@ -46,8 +75,8 @@ defmodule ASDF.YAML.Scalar do
 
   def resolve_plain(text) do
     cond do
-      inf?(text) -> infinity(text)
-      nan?(text) -> nan()
+      inf?(text) -> {:unsupported_float, "infinity"}
+      nan?(text) -> {:unsupported_float, "NaN"}
       Regex.match?(@hex, text) -> hex_int(text)
       Regex.match?(@octal, text) -> octal_int(text)
       Regex.match?(@decimal, text) -> String.to_integer(text)
@@ -57,7 +86,21 @@ defmodule ASDF.YAML.Scalar do
   end
 
   @doc """
-  Parses text that an explicit `!!int` tag claims is an integer.
+  Parses `text` that an explicit `!!int` tag claims is an integer.
+
+  Accepts decimal, `0x` hex, and leading-zero octal text. Returns
+  `{:ok, integer}` or `:error`. Does not raise.
+
+  ## Examples
+
+      iex> ASDF.YAML.Scalar.parse_int("0x10")
+      {:ok, 16}
+
+      iex> ASDF.YAML.Scalar.parse_int("010")
+      {:ok, 8}
+
+      iex> ASDF.YAML.Scalar.parse_int("nope")
+      :error
   """
   @spec parse_int(String.t()) :: {:ok, integer()} | :error
   def parse_int(text) do
@@ -70,22 +113,49 @@ defmodule ASDF.YAML.Scalar do
   end
 
   @doc """
-  Parses text that an explicit `!!bool` tag claims is a boolean.
+  Parses `text` that an explicit `!!bool` tag claims is a boolean.
 
-  Accepts the YAML 1.1 spellings (`yes`/`no`, `on`/`off`, `true`/`false`).
+  Accepts `true`, `false`, `yes`, `no`, `on`, and `off`, in lower, title,
+  or upper case. Returns `{:ok, boolean}` or `:error`. Does not raise.
+
+  ## Examples
+
+      iex> ASDF.YAML.Scalar.parse_bool("yes")
+      {:ok, true}
+
+      iex> ASDF.YAML.Scalar.parse_bool("OFF")
+      {:ok, false}
+
+      iex> ASDF.YAML.Scalar.parse_bool("nope")
+      :error
   """
   @spec parse_bool(String.t()) :: {:ok, boolean()} | :error
   def parse_bool(text) when is_map_key(@bools, text), do: {:ok, Map.fetch!(@bools, text)}
   def parse_bool(_text), do: :error
 
   @doc """
-  Parses text that an explicit `!!float` tag claims is a float.
+  Parses `text` that an explicit `!!float` tag claims is a float.
+
+  Returns `{:ok, float}` for decimal and scientific text. Returns
+  `{:unsupported_float, "infinity"}` or `{:unsupported_float, "NaN"}` for
+  `.inf` and `.nan`. Returns `:error` for other text. Does not raise.
+
+  ## Examples
+
+      iex> ASDF.YAML.Scalar.parse_float_text("1.5")
+      {:ok, 1.5}
+
+      iex> ASDF.YAML.Scalar.parse_float_text(".nan")
+      {:unsupported_float, "NaN"}
+
+      iex> ASDF.YAML.Scalar.parse_float_text("nope")
+      :error
   """
-  @spec parse_float_text(String.t()) :: {:ok, float()} | :error
+  @spec parse_float_text(String.t()) :: {:ok, float()} | {:unsupported_float, String.t()} | :error
   def parse_float_text(text) do
     cond do
-      inf?(text) -> {:ok, infinity(text)}
-      nan?(text) -> {:ok, nan()}
+      inf?(text) -> {:unsupported_float, "infinity"}
+      nan?(text) -> {:unsupported_float, "NaN"}
       Regex.match?(@float, text) or Regex.match?(@float_exp, text) -> {:ok, parse_float(text)}
       Regex.match?(@decimal, text) -> {:ok, String.to_integer(text) * 1.0}
       true -> :error
@@ -96,19 +166,6 @@ defmodule ASDF.YAML.Scalar do
     do: text in [".inf", "+.inf", "-.inf", ".Inf", ".INF", "+.Inf", "-.Inf", "+.INF", "-.INF"]
 
   defp nan?(text), do: text in [".nan", ".NaN", ".NAN"]
-
-  defp infinity("-" <> _), do: pack_inf(1)
-  defp infinity(_text), do: pack_inf(0)
-
-  defp pack_inf(sign) do
-    <<value::float-64>> = <<sign::1, 2047::11, 0::52>>
-    value
-  end
-
-  defp nan do
-    <<value::float-64>> = <<0::1, 2047::11, 1::52>>
-    value
-  end
 
   defp hex_int(text) do
     [_, sign, digits] = Regex.run(@hex, text)

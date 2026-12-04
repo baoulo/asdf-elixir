@@ -15,6 +15,7 @@ defmodule ASDF.Reader do
   alias ASDF.Tree
   alias ASDF.YAML
 
+  @doc false
   @spec open(Path.t() | {:binary, binary()}, keyword()) :: {:ok, Handle.t()} | {:error, Error.t()}
   def open(source, opts) when is_list(opts) do
     with {:ok, limits} <- fetch_limits(opts),
@@ -28,6 +29,7 @@ defmodule ASDF.Reader do
     end
   end
 
+  @doc false
   @spec close(Handle.t()) :: :ok
   def close(%Handle{pid: pid}) do
     if Process.alive?(pid) do
@@ -39,6 +41,7 @@ defmodule ASDF.Reader do
     :ok
   end
 
+  @doc false
   @spec info(Handle.t()) :: {:ok, Info.t()} | {:error, Error.t()}
   def info(%Handle{} = handle) do
     with_state(handle, fn state ->
@@ -56,24 +59,29 @@ defmodule ASDF.Reader do
     end)
   end
 
+  @doc false
   @spec tree(Handle.t()) :: {:ok, term()} | {:error, Error.t()}
   def tree(handle), do: with_state(handle, fn state -> {:ok, state.tree} end)
 
+  @doc false
   @spec blocks(Handle.t()) :: {:ok, [Block.t()]} | {:error, Error.t()}
   def blocks(handle) do
     with_state(handle, fn state -> {:ok, state.blocks} end)
   end
 
+  @doc false
   @spec validate(Handle.t()) :: {:ok, [ASDF.Warning.t()]} | {:error, Error.t()}
   def validate(handle) do
     with_state(handle, fn state -> Schema.validate_tree(state.tree, state.mode) end)
   end
 
+  @doc false
   @spec read(Handle.t(), [String.t() | non_neg_integer()]) :: {:ok, term()} | {:error, Error.t()}
   def read(handle, path) when is_list(path) do
     with_state(handle, fn state -> fetch_path(state.tree, path) end)
   end
 
+  @doc false
   @spec stream(Handle.t(), [String.t() | non_neg_integer()]) ::
           {:ok, Enumerable.t()} | {:error, Error.t()}
   def stream(handle, path) when is_list(path) do

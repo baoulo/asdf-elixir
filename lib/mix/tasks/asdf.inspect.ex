@@ -14,6 +14,34 @@ defmodule Mix.Tasks.Asdf.Inspect do
   does not send the map anywhere. Block payloads are not decoded.
   """
 
+  @doc """
+  Prints a summary of the file at `path`.
+
+  `args` is a one-element list containing the filesystem path. The task
+  prints the format version, the standard version, the top-level keys, and
+  one line per block. The last lines are one compact map. Payloads are not
+  decoded.
+
+  Returns `:ok` after a successful open. Raises `Mix.Error` when `args` is
+  not one path, and when `ASDF.open/1` returns an error. The error message
+  for a bad argument list is `"usage: mix asdf.inspect PATH"`.
+
+  ## Examples
+
+      iex> path = Path.join(System.tmp_dir!(), "asdf-inspect-doctest.asdf")
+      ...> :ok = ASDF.write!(path, %{"hello" => "world"})
+      ...> output = ExUnit.CaptureIO.capture_io(fn -> Mix.Tasks.Asdf.Inspect.run([path]) end)
+      ...> File.rm!(path)
+      ...> String.contains?(output, "format 1.0.0") and String.contains?(output, "hello")
+      true
+
+      iex> try do
+      ...>   Mix.Tasks.Asdf.Inspect.run([])
+      ...> rescue
+      ...>   exception in Mix.Error -> exception.message
+      ...> end
+      "usage: mix asdf.inspect PATH"
+  """
   @impl Mix.Task
   def run([path]) do
     Mix.Task.run("app.start")

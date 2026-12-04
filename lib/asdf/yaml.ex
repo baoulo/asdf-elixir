@@ -28,12 +28,72 @@ defmodule ASDF.YAML do
             limits: nil,
             docs: 0
 
+  @typedoc """
+  Parser state while one document is being built. `parse/2` does not return
+  this struct.
+
+    * `:stack` — open collections, outermost last
+    * `:anchors` — anchor name to the anchored term
+    * `:pending_anchor` — anchor waiting for its node, or `nil`
+    * `:aliases` — alias nodes seen so far
+    * `:nodes` — nodes seen so far
+    * `:warnings` — permissive-mode recoveries
+    * `:mode` — `:strict` or `:permissive`
+    * `:limits` — the `%ASDF.Limits{}` for this parse
+    * `:docs` — documents started; ASDF allows one
+  """
+  @type t :: %__MODULE__{
+          stack: list(),
+          anchors: %{optional(String.t()) => term()},
+          pending_anchor: String.t() | nil,
+          aliases: non_neg_integer(),
+          nodes: non_neg_integer(),
+          warnings: [Warning.t()],
+          mode: mode(),
+          limits: Limits.t() | nil,
+          docs: non_neg_integer()
+        }
+
+  @typedoc """
+  How duplicate mapping keys are handled.
+
+  `:strict` returns `reason: :duplicate_key`. `:permissive` keeps the last
+  value and adds an `%ASDF.Warning{}`.
+  """
   @type mode :: :strict | :permissive
 
   @doc """
   Parses one ASDF tree document.
 
-  `binary` is the tree only, from `%YAML` or `---` through the closing `...` line.
+  `binary` is the tree only, from `%YAML` or `---` through the closing `...`
+  line. `opts` accepts:
+
+    * `:limits` — an `%ASDF.Limits{}` or a keyword list of its fields
+    * `:mode` — `:strict` (default) or `:permissive`
+
+  Returns `{:ok, value, warnings}`. Tags stay `%ASDF.Tagged{}`. Mapping keys
+  are booleans, integers, or strings. An empty `%YAML 1.1` document returns
+  `{:ok, "", []}`.
+
+  Returns `{:error, %ASDF.Error{}}` and does not raise. Reasons include
+  `:unsupported_yaml_version` when the directive is missing or is not 1.1,
+  `:yaml_syntax` for a token the parser rejects, `:duplicate_key` in strict
+  mode, `:multiple_documents`, `:unsupported_float` for `.inf` and `.nan`,
+  and the limit reasons from `ASDF.Limits`.
+
+  ## Examples
+
+      iex> {:ok, value, []} = ASDF.YAML.parse("%YAML 1.1\\n---\\nhello: world\\n...\\n", [])
+      ...> value
+      %{"hello" => "world"}
+
+      iex> {:error, error} = ASDF.YAML.parse("---\\nhello: world\\n...\\n", [])
+      ...> error.reason
+      :unsupported_yaml_version
+
+      iex> {:error, error} = ASDF.YAML.parse("%YAML 1.1\\n---\\nvalue: .inf\\n...\\n", [])
+      ...> error.reason
+      :unsupported_float
   """
   @spec parse(binary(), keyword()) :: {:ok, term(), [Warning.t()]} | {:error, Error.t()}
   def parse(binary, opts) when is_binary(binary) and is_list(opts) do
@@ -398,7 +458,13 @@ defmodule ASDF.YAML do
     end
   end
 
-  defp scalar_value(:plain, text, _line), do: {:ok, Scalar.resolve_plain(text)}
+  defp scalar_value(:plain, text, line) do
+    case Scalar.resolve_plain(text) do
+      {:unsupported_float, kind} -> unsupported_float(line, kind)
+      value -> {:ok, value}
+    end
+  end
+
   defp scalar_value(:string, text, _line), do: {:ok, text}
 
   defp scalar_value(tag, text, line) do
@@ -435,6 +501,7 @@ defmodule ASDF.YAML do
   defp wrap_tag({:tag, "tag:yaml.org,2002:float"}, value, line) when is_binary(value) do
     case Scalar.parse_float_text(value) do
       {:ok, float} -> {:ok, float}
+      {:unsupported_float, kind} -> unsupported_float(line, kind)
       :error -> type_error(line, "float")
     end
   end
@@ -454,6 +521,14 @@ defmodule ASDF.YAML do
 
   defp type_error(line, expected) do
     Error.wrap(reason: :invalid_scalar, line: line, message: "YAML node is not a #{expected}")
+  end
+
+  defp unsupported_float(line, kind) do
+    Error.wrap(
+      reason: :unsupported_float,
+      line: line,
+      message: "YAML #{kind} is not representable on this runtime"
+    )
   end
 
   defp bind_pending(state, _line) do

@@ -10,6 +10,20 @@ defmodule ASDF.Sink do
 
   @doc """
   Writes `iodata` to `sink`.
+
+  `sink` is `:binary` or a filesystem path. `iodata` is a binary or an
+  iodata list. `:binary` returns `{:ok, bytes}`. A path returns `:ok`, or
+  `{:error, %ASDF.Error{reason: :io}}` when the write fails. Does not raise.
+
+  ## Examples
+
+      iex> ASDF.Sink.put(:binary, ["ab", "c"])
+      {:ok, "abc"}
+
+      iex> path = Path.join([System.tmp_dir!(), "asdf-missing-sink", "nope.asdf"])
+      ...> {:error, error} = ASDF.Sink.put(path, "hi")
+      ...> error.reason
+      :io
   """
   @spec put(Path.t() | :binary, iodata()) :: :ok | {:ok, binary()} | {:error, Error.t()}
   def put(:binary, iodata), do: {:ok, IO.iodata_to_binary(iodata)}

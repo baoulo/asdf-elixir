@@ -1,5 +1,6 @@
 defmodule ASDF.YAMLTest do
-  use ExUnit.Case, async: true
+  # atom_count is VM-wide, so this case does not run beside other tests.
+  use ExUnit.Case, async: false
 
   alias ASDF.Error
   alias ASDF.Tagged

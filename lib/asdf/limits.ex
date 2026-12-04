@@ -2,9 +2,21 @@ defmodule ASDF.Limits do
   @moduledoc """
   Bounds for untrusted ASDF input.
 
-  Every limit is a positive integer. Callers raise a single limit when they
-  know a file is larger than the default. Nothing here is a silent cap:
-  crossing a limit returns `{:error, %ASDF.Error{}}`.
+  Every field is a positive integer. A file that crosses a bound returns
+  `{:error, %ASDF.Error{}}`. The defaults are:
+
+    * `max_tree_bytes` — 16_777_216
+    * `max_block_bytes` — 1_073_741_824
+    * `max_depth` — 64
+    * `max_scalar_bytes` — 1_048_576
+    * `max_aliases` — 1_000
+    * `max_nodes` — 100_000
+    * `max_blocks` — 100_000
+    * `max_comment_lines` — 128
+    * `max_header_line_bytes` — 256
+
+  `max_comment_lines` counts comment lines after the `#ASDF` line. The next
+  comment after that many is `reason: :too_many_comments`.
   """
 
   defstruct max_tree_bytes: 16_777_216,
@@ -17,6 +29,19 @@ defmodule ASDF.Limits do
             max_comment_lines: 128,
             max_header_line_bytes: 256
 
+  @typedoc """
+  One set of bounds. Each field is a positive integer.
+
+    * `:max_tree_bytes` — most bytes read while looking for the YAML `...` line
+    * `:max_block_bytes` — largest `used_size` or `data_size` accepted
+    * `:max_depth` — deepest nested YAML collection
+    * `:max_scalar_bytes` — longest YAML scalar
+    * `:max_aliases` — most alias nodes in one tree
+    * `:max_nodes` — most YAML nodes in one tree
+    * `:max_blocks` — most binary blocks in one file
+    * `:max_comment_lines` — most `#` lines after the format header
+    * `:max_header_line_bytes` — longest header or comment line, including `#`
+  """
   @type t :: %__MODULE__{
           max_tree_bytes: pos_integer(),
           max_block_bytes: pos_integer(),
@@ -42,15 +67,38 @@ defmodule ASDF.Limits do
   ]
 
   @doc """
-  Default bounds.
+  Returns the default bounds.
+
+  ## Examples
+
+      iex> limits = ASDF.Limits.default()
+      ...> {limits.max_depth, limits.max_comment_lines, limits.max_header_line_bytes}
+      {64, 128, 256}
   """
   @spec default() :: t()
   def default, do: %__MODULE__{}
 
   @doc """
-  Builds limits from keyword options.
+  Builds limits from `opts`.
 
-  Unknown keys and non-positive integers are errors.
+  `opts` is a keyword list of the struct fields. Omitted fields keep the
+  defaults. Returns `{:ok, limits}`. An unknown key is
+  `{:error, %ASDF.Error{reason: :unknown_limit}}`. A non-positive integer
+  is `reason: :invalid_limit`. Does not raise.
+
+  ## Examples
+
+      iex> {:ok, limits} = ASDF.Limits.new(max_depth: 4)
+      ...> limits.max_depth
+      4
+
+      iex> {:error, error} = ASDF.Limits.new(max_depth: 0)
+      ...> error.reason
+      :invalid_limit
+
+      iex> {:error, error} = ASDF.Limits.new(nope: 1)
+      ...> error.reason
+      :unknown_limit
   """
   @spec new(keyword()) :: {:ok, t()} | {:error, ASDF.Error.t()}
   def new(opts \\ []) when is_list(opts) do
@@ -60,7 +108,18 @@ defmodule ASDF.Limits do
   end
 
   @doc """
-  Like `new/1`, but raises `ASDF.Error`.
+  Builds limits from `opts` and returns the struct.
+
+  `opts` is the same keyword list as `new/1`. Returns the `%ASDF.Limits{}`.
+  Raises `ASDF.Error` for an unknown key or a non-positive integer.
+
+  ## Examples
+
+      iex> ASDF.Limits.new!(max_depth: 4).max_depth
+      4
+
+      iex> ASDF.Limits.new!(max_depth: 0)
+      ** (ASDF.Error) limit max_depth must be a positive integer, got 0
   """
   @spec new!(keyword()) :: t()
   def new!(opts \\ []) do

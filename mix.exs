@@ -4,6 +4,7 @@ defmodule ASDF.MixProject do
   def project do
     [
       app: :asdf,
+      aliases: aliases(),
       version: "0.1.0",
       elixir: "~> 1.17",
       start_permanent: Mix.env() == :prod,
@@ -23,6 +24,12 @@ defmodule ASDF.MixProject do
     ]
   end
 
+  defp aliases do
+    [
+      ci: &ci/1
+    ]
+  end
+
   defp elixirc_paths(:test), do: ["lib", "test/support"]
   defp elixirc_paths(_), do: ["lib"]
 
@@ -30,6 +37,7 @@ defmodule ASDF.MixProject do
     [
       name: "asdf",
       licenses: ["BSD-3-Clause"],
+      maintainers: ["Thanos Vassilakis"],
       links: %{
         "ASDF Standard" => "https://www.asdf-format.org/projects/asdf-standard/en/latest/"
       },
@@ -53,7 +61,42 @@ defmodule ASDF.MixProject do
       {:ex_doc, "~> 0.38", only: :dev, runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev], runtime: false},
-      {:benchee, "~> 1.4", only: :dev}
+      {:benchee, "~> 1.4", only: :dev},
+      {:doctor, "~> 0.23", only: [:dev, :test], runtime: false}
     ]
+  end
+
+  defp ci(_) do
+    steps = [
+      {"compile --warnings-as-errors", :dev},
+      {"format --check-formatted", :dev},
+      {"credo --strict", :dev},
+      {"doctor", :dev},
+      {"test --cover", :test},
+      {"docs --warnings-as-errors", :dev}
+    ]
+
+    Enum.each(steps, fn {task, env} ->
+      Mix.shell().info(IO.ANSI.format([:bright, "==> mix #{task}", :reset]))
+
+      mix_executable =
+        System.find_executable("mix") ||
+          Mix.raise("Could not find `mix` executable on PATH")
+
+      {_, exit_code} =
+        System.cmd(mix_executable, String.split(task),
+          env: [{"MIX_ENV", to_string(env)}],
+          into: IO.stream(:stdio, :line),
+          stderr_to_stdout: true
+        )
+
+      if exit_code != 0 do
+        Mix.raise("mix #{task} failed (exit code #{exit_code})")
+      end
+    end)
+
+    Mix.shell().info(
+      IO.ANSI.format([:green, :bright, "\nAll verification checks passed!", :reset])
+    )
   end
 end

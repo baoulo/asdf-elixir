@@ -34,6 +34,19 @@ defmodule ASDF.Array do
     :io
   ]
 
+  @typedoc """
+  A view of one ndarray. The payload is not copied into the struct.
+
+    * `:datatype` — a parsed descriptor from `parse_datatype/1`, or `:inferred` for a YAML list
+    * `:shape` — one non-negative integer per axis
+    * `:byteorder` — `:big`, `:little`, or `:not_applicable` for inline YAML values
+    * `:source` — `:inline`, `{:block, index}`, or `{:external, uri}`
+    * `:offset` — element offset into the payload
+    * `:strides` — element strides, or `nil` when the layout is contiguous C order
+    * `:inline` — YAML values when `:source` is `:inline`, otherwise `nil`
+    * `:block` — the `%ASDF.Block{}` for a block source, otherwise `nil`
+    * `:io` — the `%ASDF.Source{}` for a block source
+  """
   @type t :: %__MODULE__{
           datatype: term(),
           shape: [non_neg_integer()],
@@ -64,7 +77,34 @@ defmodule ASDF.Array do
   }
 
   @doc """
-  Parses a datatype descriptor from an ndarray mapping.
+  Parses `descriptor` from an ndarray mapping.
+
+  `descriptor` is a core scalar name (`"int8"` through `"int64"`,
+  `"uint8"` through `"uint64"`, `"float16"`, `"float32"`, `"float64"`,
+  `"complex64"`, `"complex128"`, `"bool8"`), a pair `["ascii", n]` or
+  `["ucs4", n]` with `n > 0`, or a list of `%{"name" => name, "datatype" => dtype}`
+  field maps.
+
+  Returns `{:ok, descriptor}`. Integers are `{:int, bits, :signed | :unsigned}`,
+  floats are `{:float, bits}`, complex values are `{:complex, bits}`, bool is
+  `:bool`, strings are `{:ascii, n}` or `{:ucs4, n}`, and a field list is
+  `{:struct, [{name, descriptor}]}`. Anything else is
+  `{:error, %ASDF.Error{reason: :invalid_ndarray}}`. Does not raise.
+
+  ## Examples
+
+      iex> ASDF.Array.parse_datatype("int32")
+      {:ok, {:int, 32, :signed}}
+
+      iex> ASDF.Array.parse_datatype(["ascii", 4])
+      {:ok, {:ascii, 4}}
+
+      iex> ASDF.Array.parse_datatype([%{"name" => "x", "datatype" => "int8"}])
+      {:ok, {:struct, [{"x", {:int, 8, :signed}}]}}
+
+      iex> {:error, error} = ASDF.Array.parse_datatype("nope")
+      ...> error.reason
+      :invalid_ndarray
   """
   @spec parse_datatype(term()) :: {:ok, term()} | {:error, Error.t()}
   def parse_datatype(name) when is_map_key(@scalars, name), do: {:ok, Map.fetch!(@scalars, name)}
@@ -84,9 +124,31 @@ defmodule ASDF.Array do
   end
 
   @doc """
-  Decodes the array into nested lists.
+  Decodes `array` into nested lists.
 
-  Pass `widen: true` to turn `float16` and `float32` into Elixir floats.
+  `array` is an `%ASDF.Array{}`. `opts` accepts `:widen`, default `false`.
+  `widen: true` turns `%ASDF.Float16{}` and `%ASDF.Float32{}` into Elixir
+  floats. Infinity and NaN in that widening raise `ASDF.Error`.
+
+  Returns `{:ok, value}`. A scalar array returns the scalar. An external URI
+  is `{:error, %ASDF.Error{reason: :external_disabled}}`. A bool byte other
+  than 0 or 1 is `reason: :invalid_ndarray`. `ucs4` has no decoder and is
+  the same reason. Does not raise for those errors.
+
+  ## Examples
+
+      iex> array = %ASDF.Array{datatype: :inferred, shape: [2], source: :inline, inline: [1, 2]}
+      ...> ASDF.Array.to_list(array)
+      {:ok, [1, 2]}
+
+      iex> array = %ASDF.Array{datatype: :inferred, shape: [2], source: :inline, inline: [1, 2]}
+      ...> ASDF.Array.to_list(array, widen: true)
+      {:ok, [1, 2]}
+
+      iex> array = %ASDF.Array{datatype: {:int, 8, :signed}, shape: [1], source: {:external, "a.bin"}}
+      ...> {:error, error} = ASDF.Array.to_list(array)
+      ...> error.reason
+      :external_disabled
   """
   @spec to_list(t(), keyword()) :: {:ok, term()} | {:error, Error.t()}
   def to_list(%__MODULE__{} = array, opts \\ []) when is_list(opts) do
@@ -96,13 +158,24 @@ defmodule ASDF.Array do
   end
 
   @doc """
-  A rectangular step-1 slice.
+  Returns a rectangular slice of `array`.
 
-  `ranges` has one entry per axis: a non-negative integer or a `first..last`
-  range. The last index is excluded, matching `first..last//1` only when you
-  pass an Elixir range whose `last` is the exclusive end minus... 
+  `array` is an `%ASDF.Array{}`. `ranges` has one entry per axis that is
+  sliced. An integer keeps that index. A `first..last//1` range is inclusive,
+  matching `Enum.slice/2`. A step other than 1 is
+  `{:error, %ASDF.Error{reason: :unsupported_slice}}`. An index outside the
+  axis is `reason: :invalid_ndarray`. An external URI is
+  `reason: :external_disabled`. Returns `{:ok, value}`. Does not raise.
 
-  An integer keeps that index. A range `first..last` is inclusive, as in Elixir.
+  ## Examples
+
+      iex> array = %ASDF.Array{datatype: :inferred, shape: [2, 2], source: :inline, inline: [[1, 2], [3, 4]]}
+      ...> ASDF.Array.slice(array, [1])
+      {:ok, [3, 4]}
+
+      iex> array = %ASDF.Array{datatype: :inferred, shape: [2, 2], source: :inline, inline: [[1, 2], [3, 4]]}
+      ...> ASDF.Array.slice(array, [0..0, 1])
+      {:ok, [2]}
   """
   @spec slice(t(), [non_neg_integer() | Range.t()]) :: {:ok, term()} | {:error, Error.t()}
   def slice(%__MODULE__{} = array, ranges) when is_list(ranges) do
@@ -110,11 +183,29 @@ defmodule ASDF.Array do
   end
 
   @doc """
-  Lazily yields axis-0 slices.
+  Lazily yields axis-0 slices of `array`.
 
+  `array` is an `%ASDF.Array{}` with at least one axis. Returns a stream.
+  `Enum.to_list/1` yields one item per row. A one-axis array yields scalars.
   Uncompressed contiguous rows are each a separate `pread`. A zlib block is
-  inflated once when the stream starts; stopping the stream drops that
-  binary. The stream opens its own descriptor and closes it on halt.
+  inflated once when the stream starts. The stream opens its own descriptor
+  and closes it on halt.
+
+  An external URI or a scalar shape returns
+  `{:error, %ASDF.Error{}}` with `reason: :external_disabled` or
+  `reason: :invalid_ndarray`, not a stream. A bad bool byte raises
+  `ASDF.Error` while the stream is consumed.
+
+  ## Examples
+
+      iex> array = %ASDF.Array{datatype: :inferred, shape: [2, 2], source: :inline, inline: [[1, 2], [3, 4]]}
+      ...> Enum.to_list(ASDF.Array.stream(array))
+      [[1, 2], [3, 4]]
+
+      iex> array = %ASDF.Array{datatype: :inferred, shape: [], source: :inline, inline: 1}
+      ...> {:error, error} = ASDF.Array.stream(array)
+      ...> error.reason
+      :invalid_ndarray
   """
   @spec stream(t()) :: Enumerable.t() | {:error, Error.t()}
   def stream(%__MODULE__{source: {:external, uri}}) do
@@ -172,8 +263,10 @@ defmodule ASDF.Array do
 
   defp decode_packed(array, decoder) do
     with {:ok, bytes} <- load_contiguous(array, 0, element_count(array.shape)) do
-      {value, _rest} = nest(bytes, array.shape, decoder)
-      {:ok, value}
+      case safe_nest(bytes, array.shape, decoder) do
+        {:ok, value, _rest} -> {:ok, value}
+        {:error, _} = error -> error
+      end
     end
   end
 
@@ -181,7 +274,7 @@ defmodule ASDF.Array do
     {start, length} = byte_bounds(array.shape, array.strides, item)
 
     with {:ok, bytes} <- read_bytes(array, array.offset + start, length) do
-      {:ok, pick(array.shape, bytes, 0, array.strides, item, decoder)}
+      safe_pick(array, bytes, item, decoder)
     end
   end
 
@@ -557,6 +650,23 @@ defmodule ASDF.Array do
   defp read_f16(<<bits::unsigned-little-16>>, :little), do: %Float16{bits: bits}
   defp read_f16(<<bits::unsigned-big-16>>, :big), do: %Float16{bits: bits}
 
+  defp safe_nest(bin, shape, decoder) do
+    {value, rest} = nest(bin, shape, decoder)
+    {:ok, value, rest}
+  catch
+    :throw, :bad_bool -> bool_error()
+  end
+
+  defp safe_pick(array, bytes, item, decoder) do
+    {:ok, pick(array.shape, bytes, 0, array.strides, item, decoder)}
+  catch
+    :throw, :bad_bool -> bool_error()
+  end
+
+  defp bool_error do
+    Error.wrap(reason: :invalid_ndarray, message: "bool8 value is not 0 or 1")
+  end
+
   defp nest(bin, [], dec), do: dec.(bin)
 
   defp nest(bin, [0 | _rest], _dec), do: {[], bin}
@@ -652,7 +762,7 @@ defmodule ASDF.Array do
   end
 
   defp next_row({:error, %Error{} = error}) do
-    throw(error)
+    raise error
   end
 
   defp next_row({_io, _array, row, rows, _cache}) when row >= rows, do: {:halt, :done}
@@ -660,14 +770,25 @@ defmodule ASDF.Array do
   defp next_row({io, array, row, rows, cache}) do
     case row_bytes(io, array, row, cache) do
       {:ok, bytes} ->
-        {:ok, decoder} = decoder(array.datatype, array.byteorder)
-        inner = if length(array.shape) == 1, do: [], else: tl(array.shape)
-        {value, _} = nest(bytes, inner, decoder)
+        decode_stream_row(io, array, row, rows, cache, bytes)
+
+      {:error, %Error{} = error} ->
+        Source.close(io)
+        raise error
+    end
+  end
+
+  defp decode_stream_row(io, array, row, rows, cache, bytes) do
+    {:ok, decoder} = decoder(array.datatype, array.byteorder)
+    inner = if length(array.shape) == 1, do: [], else: tl(array.shape)
+
+    case safe_nest(bytes, inner, decoder) do
+      {:ok, value, _rest} ->
         {[value], {io, array, row + 1, rows, cache}}
 
       {:error, %Error{} = error} ->
         Source.close(io)
-        throw(error)
+        raise error
     end
   end
 

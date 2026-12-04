@@ -16,6 +16,16 @@ defmodule ASDF.WriterTest do
     ASDF.close(handle)
   end
 
+  test "quotes YAML 1.1 boolean and null words so they stay strings" do
+    tree = %{"on" => "yes", "off" => "null", "count" => "010"}
+
+    assert {:ok, binary} = ASDF.write(:binary, tree)
+    assert binary =~ "\"on\":"
+    assert {:ok, handle} = ASDF.open({:binary, binary})
+    assert {:ok, %Tagged{value: ^tree}} = ASDF.tree(handle)
+    ASDF.close(handle)
+  end
+
   test "round trips nested values and an unknown tag" do
     tree = %{
       "hello" => "world",

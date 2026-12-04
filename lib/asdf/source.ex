@@ -11,6 +11,15 @@ defmodule ASDF.Source do
 
   defstruct [:kind, :path, :io, :data, :size]
 
+  @typedoc """
+  One readable source.
+
+    * `:kind` — `:file` or `:binary`
+    * `:path` — filesystem path, or `nil` for a binary
+    * `:io` — raw file descriptor, or `nil` for a binary
+    * `:data` — the bytes, or `nil` for a file
+    * `:size` — number of bytes
+  """
   @type t :: %__MODULE__{
           kind: :file | :binary,
           path: String.t() | nil,
@@ -20,7 +29,23 @@ defmodule ASDF.Source do
         }
 
   @doc """
-  Opens `source`. A path is a filesystem path. `{:binary, bytes}` is memory.
+  Opens `source`.
+
+  `source` is a filesystem path or `{:binary, bytes}`. A path is opened with
+  `:read`, `:binary`, and `:raw`. Returns `{:ok, source}`.
+
+  A missing path is `{:error, %ASDF.Error{reason: :io}}`. Any other argument
+  is `reason: :bad_source`. Does not raise.
+
+  ## Examples
+
+      iex> {:ok, source} = ASDF.Source.open({:binary, "abcd"})
+      ...> {source.kind, source.size, source.path, source.io}
+      {:binary, 4, nil, nil}
+
+      iex> {:error, error} = ASDF.Source.open(1)
+      ...> error.reason
+      :bad_source
   """
   @spec open(Path.t() | {:binary, binary()}) :: {:ok, t()} | {:error, Error.t()}
   def open({:binary, data}) when is_binary(data) do
@@ -53,7 +78,24 @@ defmodule ASDF.Source do
   end
 
   @doc """
-  Reads `length` bytes at `offset`. A short read means the source ended.
+  Reads `length` bytes at `offset`.
+
+  `source` is an `%ASDF.Source{}`. `offset` and `length` are non-negative
+  integers. Returns `{:ok, bytes}`. A read that starts at `size`, or a
+  `length` of `0`, returns `{:ok, ""}`. A read that starts past `size` is
+  `{:error, %ASDF.Error{reason: :offset_out_of_range}}`. A short read returns
+  the bytes that were present. Does not raise.
+
+  ## Examples
+
+      iex> {:ok, source} = ASDF.Source.open({:binary, "abcd"})
+      ...> ASDF.Source.pread(source, 1, 2)
+      {:ok, "bc"}
+
+      iex> {:ok, source} = ASDF.Source.open({:binary, "abcd"})
+      ...> {:error, error} = ASDF.Source.pread(source, 5, 1)
+      ...> error.reason
+      :offset_out_of_range
   """
   @spec pread(t(), non_neg_integer(), non_neg_integer()) ::
           {:ok, binary()} | {:error, Error.t()}
@@ -104,21 +146,52 @@ defmodule ASDF.Source do
   end
 
   @doc """
-  Opens a second descriptor on the same bytes.
+  Opens a second view of the same bytes.
 
-  Streams use this so stopping the stream does not close the caller's source.
+  `source` is an `%ASDF.Source{}`. A binary is copied into a new struct. A
+  file gets a new descriptor, so closing one does not close the other.
+  Returns `{:ok, source}` or `{:error, %ASDF.Error{reason: :io}}` when the
+  path can no longer be opened. Does not raise.
+
+  ## Examples
+
+      iex> {:ok, source} = ASDF.Source.open({:binary, "abcd"})
+      ...> {:ok, again} = ASDF.Source.reopen(source)
+      ...> ASDF.Source.pread(again, 0, 4)
+      {:ok, "abcd"}
   """
   @spec reopen(t()) :: {:ok, t()} | {:error, Error.t()}
   def reopen(%__MODULE__{kind: :binary, data: data}), do: open({:binary, data})
   def reopen(%__MODULE__{kind: :file, path: path}), do: open(path)
 
   @doc """
-  Closes a file source. A binary source has nothing to close.
+  Closes `source`.
+
+  `source` is an `%ASDF.Source{}`. A file descriptor is closed and the result
+  of `:file.close/1` is returned. A binary source returns `:ok`. Does not raise.
+
+  ## Examples
+
+      iex> {:ok, source} = ASDF.Source.open({:binary, "abcd"})
+      ...> ASDF.Source.close(source)
+      :ok
   """
   @spec close(t()) :: :ok
   def close(%__MODULE__{kind: :file, io: io}) when io != nil, do: :file.close(io)
   def close(%__MODULE__{}), do: :ok
 
+  @doc """
+  Returns a label for `source`.
+
+  `source` is an `%ASDF.Source{}`. A binary source returns `:binary`. A file
+  source returns its path. Does not raise.
+
+  ## Examples
+
+      iex> {:ok, source} = ASDF.Source.open({:binary, "abcd"})
+      ...> ASDF.Source.label(source)
+      :binary
+  """
   @spec label(t()) :: String.t() | :binary
   def label(%__MODULE__{kind: :binary}), do: :binary
   def label(%__MODULE__{path: path}), do: path

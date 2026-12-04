@@ -27,13 +27,28 @@ defmodule ASDF.Schema do
   @key {__MODULE__, :catalog}
 
   @doc """
-  Ids of the vendored schemas.
+  Returns the ids of the vendored schemas, sorted.
+
+  Each id is an `http://stsci.edu/schemas/asdf/` URI. Does not raise.
+
+  ## Examples
+
+      iex> "http://stsci.edu/schemas/asdf/core/asdf-1.1.0" in ASDF.Schema.ids()
+      true
   """
   @spec ids() :: [String.t()]
   def ids, do: catalog().ids |> MapSet.to_list() |> Enum.sort()
 
   @doc """
-  Relative refs that pointed outside the vendored set.
+  Returns relative refs that pointed outside the vendored set, sorted.
+
+  These are the unit, time, FITS, and WCS refs replaced while the catalog
+  was loaded. Does not raise.
+
+  ## Examples
+
+      iex> Enum.any?(ASDF.Schema.exclusions(), &String.contains?(&1, "/unit/"))
+      true
   """
   @spec exclusions() :: [String.t()]
   def exclusions, do: catalog().exclusions |> Enum.sort()
@@ -41,7 +56,28 @@ defmodule ASDF.Schema do
   @doc """
   Follows `$ref` in one vendored schema.
 
-  A cycle or a remote URL returns `{:error, %ASDF.Error{}}`.
+  `id` is a schema URI from `ids/0`. Returns `:ok` when every local ref
+  stays inside the vendored set and no id is entered twice.
+
+  Returns `{:error, %ASDF.Error{}}`. `reason: :cyclic_ref` means the schema
+  references itself, which is true of `ndarray-1.0.0`, `ndarray-1.1.0`,
+  `integer-1.0.0`, `integer-1.1.0`, and `datatype-1.0.0`.
+  `reason: :unresolved_tag` means `id` is not vendored.
+  `reason: :remote_ref` means a ref leaves the set. Does not fetch.
+  Does not raise.
+
+  ## Examples
+
+      iex> ASDF.Schema.resolve("http://stsci.edu/schemas/asdf/core/software-1.0.0")
+      :ok
+
+      iex> {:error, error} = ASDF.Schema.resolve("http://stsci.edu/schemas/asdf/core/ndarray-1.0.0")
+      ...> error.reason
+      :cyclic_ref
+
+      iex> {:error, error} = ASDF.Schema.resolve("http://example.test/missing")
+      ...> error.reason
+      :unresolved_tag
   """
   @spec resolve(String.t()) :: :ok | {:error, Error.t()}
   def resolve(id) when is_binary(id) do
@@ -52,8 +88,27 @@ defmodule ASDF.Schema do
   end
 
   @doc """
-  Checks known tags in `tree`. Unknown tags are an error in `:strict` mode
-  and a warning in `:permissive` mode. The tagged value is not replaced.
+  Checks known tags in `tree`.
+
+  `tree` is a YAML value, often an `%ASDF.Tagged{}`. `mode` is `:strict` or
+  `:permissive`. Returns `{:ok, warnings}`. Unknown tags are
+  `{:error, %ASDF.Error{reason: :unresolved_tag}}` in `:strict` mode and one
+  warning in `:permissive` mode. A value that fails its schema is
+  `reason: :schema_mismatch`. A cyclic vendored schema is recorded as a
+  warning and is not treated as a successful check. The tagged value is not
+  replaced. Does not raise.
+
+  ## Examples
+
+      iex> tag = "tag:stsci.edu:asdf/core/software-1.0.0"
+      ...> tree = %ASDF.Tagged{tag: tag, value: %{"name" => "demo", "version" => "1"}}
+      ...> ASDF.Schema.validate_tree(tree, :strict)
+      {:ok, []}
+
+      iex> tree = %ASDF.Tagged{tag: "tag:example:nope", value: 1}
+      ...> {:error, error} = ASDF.Schema.validate_tree(tree, :strict)
+      ...> error.reason
+      :unresolved_tag
   """
   @spec validate_tree(term(), :strict | :permissive) :: {:ok, [Warning.t()]} | {:error, Error.t()}
   def validate_tree(tree, mode) when mode in [:strict, :permissive] do

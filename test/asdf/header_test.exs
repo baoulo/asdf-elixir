@@ -1,5 +1,6 @@
 defmodule ASDF.HeaderTest do
-  use ExUnit.Case, async: true
+  # atom_count is VM-wide, so this case does not run beside other tests.
+  use ExUnit.Case, async: false
   use ExUnitProperties
 
   alias ASDF.Error

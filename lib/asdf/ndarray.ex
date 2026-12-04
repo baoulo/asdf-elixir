@@ -17,7 +17,22 @@ defmodule ASDF.NDArray do
   ]
 
   @doc """
-  Walks `tree` and replaces ndarray tags.
+  Replaces ndarray tags in `tree` with `%ASDF.Array{}` views.
+
+  `tree` is a YAML value. `blocks` is the list from `ASDF.Block.scan/4`.
+  `source` is the `%ASDF.Source{}` later reads use. Only
+  `core/ndarray-1.0.0` and `core/ndarray-1.1.0` are replaced. Other tags go
+  through `ASDF.Registry.fetch/1`. The block payload is not read.
+
+  Returns `{:ok, tree}`. A missing block, a bad shape, a bad byte order, or
+  both `source` and `data` is `{:error, %ASDF.Error{reason: :invalid_ndarray}}`.
+  Does not raise.
+
+  ## Examples
+
+      iex> {:ok, source} = ASDF.Source.open({:binary, <<>>})
+      ...> ASDF.NDArray.interpret(%{"n" => 1}, [], source)
+      {:ok, %{"n" => 1}}
   """
   @spec interpret(term(), [ASDF.Block.t()], ASDF.Source.t()) ::
           {:ok, term()} | {:error, Error.t()}

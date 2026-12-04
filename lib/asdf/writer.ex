@@ -23,6 +23,7 @@ defmodule ASDF.Writer do
   alias ASDF.Float32
   alias ASDF.Sink
   alias ASDF.Tagged
+  alias ASDF.YAML.Scalar
 
   @core "tag:stsci.edu:asdf/"
   @asdf_root @core <> "core/asdf-1.1.0"
@@ -30,7 +31,31 @@ defmodule ASDF.Writer do
   @doc """
   Writes `tree` to `sink`.
 
-  `sink` is a filesystem path or `:binary`.
+  `sink` is a filesystem path or `:binary`. `tree` is a map, a list, a
+  scalar, an `%ASDF.Tagged{}`, an `%ASDF.Array{}`, an `%ASDF.Float32{}`, or
+  an `%ASDF.Float16{}`. A bare map is wrapped as
+  `tag:stsci.edu:asdf/core/asdf-1.1.0`. `opts`:
+
+    * `:compression` — `:none` (default) or `:zlib`
+    * `:allow_external` — `false` (default). `true` allows an external URI
+    * `:external_root` — required directory when `:allow_external` is `true`
+
+  A path returns `:ok`. `:binary` returns `{:ok, bytes}`. Mapping keys that
+  are not strings are `reason: :invalid_key`. An external URI without both
+  options is `reason: :external_disabled`. A path that escapes
+  `:external_root` is `reason: :external_path`. A term the writer cannot
+  encode is `reason: :unsupported_write`. A path that cannot be written is
+  `reason: :io`. Does not raise.
+
+  ## Examples
+
+      iex> {:ok, bytes} = ASDF.Writer.write(:binary, %{"hello" => "world"})
+      ...> String.contains?(bytes, "%YAML 1.1")
+      true
+
+      iex> {:error, error} = ASDF.Writer.write(:binary, %{count: 1})
+      ...> error.reason
+      :invalid_key
   """
   @spec write(Path.t() | :binary, term(), keyword()) ::
           :ok | {:ok, binary()} | {:error, Error.t()}
@@ -100,6 +125,9 @@ defmodule ASDF.Writer do
     emit_array(array, ctx)
   end
 
+  defp emit(%Float32{} = value, ctx), do: {:ok, scalar(Float32.to_float(value)), ctx}
+  defp emit(%Float16{} = value, ctx), do: {:ok, scalar(Float16.to_float(value)), ctx}
+
   defp emit(map, ctx) when is_map(map) do
     emit_map(map, ctx)
   end
@@ -112,9 +140,6 @@ defmodule ASDF.Writer do
        when is_nil(value) or is_boolean(value) or is_number(value) or is_binary(value) do
     {:ok, scalar(value), ctx}
   end
-
-  defp emit(%Float32{} = value, ctx), do: {:ok, scalar(Float32.to_float(value)), ctx}
-  defp emit(%Float16{} = value, ctx), do: {:ok, scalar(Float16.to_float(value)), ctx}
 
   defp emit(other, _ctx) do
     Error.wrap(reason: :unsupported_write, message: "cannot write #{inspect(other)}")
@@ -378,12 +403,14 @@ defmodule ASDF.Writer do
   defp scalar(value) when is_binary(value), do: quote_text(value)
 
   defp quote_text(value) do
-    if value =~ ~r/^[A-Za-z_][A-Za-z0-9_]*$/ do
+    if plain_identifier?(value) and Scalar.resolve_plain(value) == value do
       value
     else
       ["\"", escape(value), "\""]
     end
   end
+
+  defp plain_identifier?(value), do: value =~ ~r/^[A-Za-z_][A-Za-z0-9_]*$/
 
   defp escape(value) do
     value

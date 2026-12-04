@@ -27,8 +27,28 @@ defmodule ASDF.Block do
     :streamed
   ]
 
+  @typedoc """
+  Compression stored in the 4-byte field. `:none` is four zero bytes.
+  `:zlib` is the ASCII bytes `zlib`. `bzp2` is rejected and is not a value
+  of this type.
+  """
   @type compression :: :none | :zlib
 
+  @typedoc """
+  One block header. The payload is not stored.
+
+    * `:index` — zero-based position in the file
+    * `:header_offset` — byte offset of the magic
+    * `:header_size` — size of the header body after the 2-byte length
+    * `:flags` — raw flag word; bit 0 means streamed
+    * `:compression` — `:none` or `:zlib`
+    * `:allocated_size` — bytes reserved for the stored payload
+    * `:used_size` — stored bytes that are meaningful
+    * `:data_size` — size after decompression; equals `:used_size` when uncompressed
+    * `:checksum` — 16-byte MD5 of the used bytes, or `nil` when the field is zeros
+    * `:payload_offset` — first byte of the stored payload
+    * `:streamed` — `true` when the header is the last block and the file has no index
+  """
   @type t :: %__MODULE__{
           index: non_neg_integer(),
           header_offset: non_neg_integer(),
@@ -49,10 +69,31 @@ defmodule ASDF.Block do
   @chunk 65_536
 
   @doc """
-  Encodes a 48-byte header body plus the magic and `header_size`.
+  Encodes one block header.
 
-  `checksum: :skip` writes 16 zero bytes. `:zlib` and `:none` are the
-  compression names this library writes. `bzp2` is not offered.
+  `opts` is a keyword list.
+
+    * `:used_size` — required non-negative integer, the stored payload size
+    * `:allocated_size` — optional, defaults to `:used_size`
+    * `:data_size` — optional, defaults to `:used_size`
+    * `:compression` — `:none` (default) or `:zlib`
+    * `:streamed` — `false` (default) or `true`, which sets flag bit 0
+    * `:checksum` — `:skip` (default) writes 16 zero bytes; a 16-byte binary
+      is stored as the checksum
+
+  Returns a binary. The first four bytes are `<<0xD3, "BLK">>`, then a
+  16-bit big-endian body size of 48, then the 48-byte body. This function
+  does not compress the payload and does not raise for a known option.
+  An unknown `:compression` raises `FunctionClauseError`.
+
+  ## Examples
+
+      iex> <<0xD3, "BLK", size::unsigned-big-16, rest::binary>> = ASDF.Block.encode(used_size: 4)
+      ...> {size, byte_size(rest)}
+      {48, 48}
+
+      iex> ASDF.Block.encode(used_size: 0, compression: :zlib) |> binary_part(10, 4)
+      "zlib"
   """
   @spec encode(keyword()) :: binary()
   def encode(opts) when is_list(opts) do
@@ -77,11 +118,27 @@ defmodule ASDF.Block do
   end
 
   @doc """
-  Scans blocks starting at `offset`, which is the first byte after the tree.
+  Scans block headers starting at `offset`.
 
-  The optional block index is checked against the scan. In `:strict` mode a
-  bad index is an error. In `:permissive` mode the scan is kept and a warning
-  is recorded.
+  `source` is an `%ASDF.Source{}`. `offset` is the first byte after the tree.
+  `limits` is an `%ASDF.Limits{}`. `mode` is `:strict` or `:permissive`.
+
+  Returns `{:ok, blocks, warnings}`. An empty range returns `{:ok, [], []}`.
+  The optional `#ASDF BLOCK INDEX` is checked against the scanned offsets.
+  A mismatch is `{:error, %ASDF.Error{reason: :invalid_block_index}}` in
+  `:strict` mode. In `:permissive` mode the scan is kept and a warning is
+  recorded. `bzp2` is `reason: :unsupported_compression`. A header that
+  claims more bytes than `max_block_bytes` is `reason: :decompression_bomb`.
+  Does not read payloads and does not raise.
+
+  ## Examples
+
+      iex> header = ASDF.Block.encode(used_size: 0)
+      ...> {:ok, source} = ASDF.Source.open({:binary, header})
+      ...> {:ok, [block], warnings} = ASDF.Block.scan(source, 0, ASDF.Limits.default(), :strict)
+      ...> ASDF.Source.close(source)
+      ...> {block.compression, block.used_size, warnings}
+      {:none, 0, []}
   """
   @spec scan(Source.t(), non_neg_integer(), Limits.t(), :strict | :permissive) ::
           {:ok, [t()], [Warning.t()]} | {:error, Error.t()}
@@ -93,7 +150,26 @@ defmodule ASDF.Block do
   end
 
   @doc """
-  Reads and checks the used payload bytes. Inflates zlib up to `data_size`.
+  Reads and checks the used payload of `block`.
+
+  `source` is an `%ASDF.Source{}`. `block` is an `%ASDF.Block{}` from `scan/4`.
+  `limits` is an `%ASDF.Limits{}`. Returns `{:ok, bytes}`. Uncompressed bytes
+  are the used payload. `:zlib` bytes are inflated, and the result is capped
+  by `data_size`.
+
+  A checksum that does not match is `reason: :checksum_mismatch`. A stored
+  or inflated size above `max_block_bytes` is `reason: :decompression_bomb`.
+  A short read is `reason: :truncated_block`. Does not raise.
+
+  ## Examples
+
+      iex> header = ASDF.Block.encode(used_size: 0)
+      ...> {:ok, source} = ASDF.Source.open({:binary, header})
+      ...> {:ok, [block], _warnings} = ASDF.Block.scan(source, 0, ASDF.Limits.default(), :strict)
+      ...> {:ok, payload} = ASDF.Block.read_payload(source, block, ASDF.Limits.default())
+      ...> ASDF.Source.close(source)
+      ...> payload
+      ""
   """
   @spec read_payload(Source.t(), t(), Limits.t()) :: {:ok, binary()} | {:error, Error.t()}
   def read_payload(source, %__MODULE__{} = block, limits) do

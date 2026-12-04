@@ -2,9 +2,8 @@ defmodule ASDF.Tree do
   @moduledoc """
   Finds the YAML tree between the header and the first block.
 
-  The search follows the file-layout chapter: the document ends at a line
-  that is `...`. Only `max_tree_bytes` are read. A block magic before that
-  marker means the tree was not closed.
+  The document ends at a line that is `...`. Only `max_tree_bytes` are read.
+  Block magic as the first non-space content means the file has no tree.
   """
 
   alias ASDF.Error
@@ -15,9 +14,33 @@ defmodule ASDF.Tree do
   @markers ["\n...\r\n", "\r\n...\r\n", "\n...\n", "\r\n...\n"]
 
   @doc """
-  Returns `{tree_binary_or_nil, body_offset}`.
+  Finds the YAML document that starts at `start`.
 
-  `body_offset` is absolute. `tree_binary` is nil when the file has no tree.
+  `source` is an `%ASDF.Source{}`. `start` is the byte after the header.
+  `limits` is an `%ASDF.Limits{}`. The document ends at a line that is `...`.
+  At most `max_tree_bytes` are read.
+
+  Returns `{:ok, tree, body_offset}`. `tree` is the document binary, or `nil`
+  when the next non-space content is a block. `body_offset` is the absolute
+  byte where blocks begin. A start past the end of the source is
+  `reason: :offset_out_of_range`. Content that is neither YAML nor a block is
+  `reason: :unexpected_content`. A file that ends before the `...` line is
+  `reason: :truncated_tree`. A tree longer than the limit is
+  `reason: :tree_too_large`. Does not raise.
+
+  ## Examples
+
+      iex> binary = "#ASDF 1.0.0\\n%YAML 1.1\\n---\\nhello: world\\n...\\n"
+      ...> {:ok, source} = ASDF.Source.open({:binary, binary})
+      ...> {:ok, header} = ASDF.Header.parse(binary)
+      ...> {:ok, tree, offset} = ASDF.Tree.locate(source, header.bytes, ASDF.Limits.default())
+      ...> {String.contains?(tree, "hello: world"), offset == byte_size(binary)}
+      {true, true}
+
+      iex> {:ok, source} = ASDF.Source.open({:binary, "ab"})
+      ...> {:error, error} = ASDF.Tree.locate(source, 3, ASDF.Limits.default())
+      ...> error.reason
+      :offset_out_of_range
   """
   @spec locate(Source.t(), non_neg_integer(), Limits.t()) ::
           {:ok, binary() | nil, non_neg_integer()} | {:error, Error.t()}
